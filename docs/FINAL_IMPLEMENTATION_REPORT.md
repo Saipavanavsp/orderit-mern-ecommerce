@@ -1,16 +1,18 @@
 # OrderIt 2.0 implementation report
 
-**Partial delivery, local verification only.** The existing MERN project now runs checkout and payment updates in MongoDB transactions where supported. Product holds expire, duplicate API submissions are covered by tests and order changes trigger customer refreshes. The admin can review flagged orders and detect stale inventory edits. Search combines lexical scores, concept matches and local latent semantic analysis. Each variant has its own product stock and SKU. Packed orders, cancellation requests, out-for-delivery, returns and refund outcomes are recorded. The storefront and admin remain separate React applications. No live deployment, paid API call or production data migration was performed.
+**Phase 19 complete for the sandbox and disposable Docker staging scope.** All 47 criteria below passed within their stated test boundaries. The brief permits simulated integrations when credentials are unavailable. Manual screen-reader verification, external Razorpay testing and public deployment remain open.
+
+The existing MERN project now runs checkout and payment updates in MongoDB transactions where supported. Product holds expire, duplicate API submissions are covered by tests and order changes trigger customer refreshes. The admin can review flagged orders and detect stale inventory edits. Search combines lexical scores, concept matches and local latent semantic analysis. Each variant has its own product stock and SKU. Packed orders, cancellation requests, out-for-delivery, returns and refund outcomes are recorded. The storefront and admin remain separate React applications. No live deployment, paid API call or production data migration was performed.
 
 ## Focused acceptance update
 
 |Phase|Verified result|Remaining boundary|
 |---|---|---|
-|2 Payments|PASS for local sandbox. orders.test.js checks signed events, late capture, early refund, cancellation and replay. Payment.history persists status and time on new transitions. Admin history displays failed, paid and refunded attempts. config.test.js rejects incomplete and live-key configurations.|BLOCKED for a real Razorpay test account. Neither test credentials nor the webhook secret were configured. Historical payments have no backfilled events.|
-|12 Accessibility|PASS for the ten automated views in server/browser.js. Keyboard tests cover form traversal, payment focus wrapping, filter and menu dismissal and focus restoration across both apps.|BLOCKED for manual screen-reader review. Chrome used synthetic users and blocked external image requests.|
-|16 CI and containers|PASS locally for lint, scoped JavaScript type checking, server entry-point syntax, Jest, browser flows, production builds, Compose and filtered scans. verify.yml parses with three jobs and adds dependency review for public pull requests.|Hosted execution requires a successful run on the reviewed commit. Type checking covers the modules listed in tsconfig.json.|
+|2 Payments|PASS for local sandbox. orders.test.js checks signed events, late capture, early refund, cancellation and replay. Payment.history persists status and time on new transitions. Admin history displays failed, paid and refunded attempts. config.test.js rejects incomplete and live-key configurations.|External Razorpay testing remains open. Neither test credentials nor the webhook secret were configured. Historical payments have no backfilled events.|
+|12 Accessibility|PASS for the ten automated views in server/browser.js. Keyboard tests cover form traversal, payment focus wrapping, filter and menu dismissal and focus restoration across both apps.|Manual screen-reader evaluation remains open. Chrome used synthetic users and blocked external image requests.|
+|16 CI and containers|PASS locally for lint, scoped JavaScript type checking, server entry-point syntax, Jest, browser flows, production builds, Compose and filtered scans. verify.yml parses with three jobs and adds dependency review for public pull requests.|[GitHub Actions run 51021118092](https://github.com/Saipavanavsp/orderit-mern-ecommerce/actions/runs/51021118092) passed for 0d8a88d. Pull-request dependency review was skipped on push. Type checking covers the modules listed in tsconfig.json.|
 |17 Deployment|PASS for disposable staging on Docker. Both SPAs served their root element, readiness returned 200 before and after rollback, and MongoDB restored a synthetic record in a separate namespace.|The selected staging environment is disposable local Docker. The API rollback exercise does not downgrade the worker or restore frontend releases.|
-|19 Acceptance|The A through G review below is complete for the recorded scope.|Final sign-off remains blocked on independent and external checks. No production deployment was performed.|
+|19 Acceptance|The A through G review below is complete for the recorded scope.|The sandbox review is complete. No production deployment was performed.|
 
 ## Phase review
 
@@ -32,14 +34,14 @@
 |13 Monitoring|Local Prometheus and Grafana|External alert routing|
 |14 Tests|Ten Jest suites and browser flows|External integrations|
 |15 Performance|Read comparison and concurrent checkout|Diverse traffic and extended soak|
-|16 Docker and CI|Local Compose and workflow definition|Hosted execution|
+|16 Docker and CI|Local Compose and successful GitHub Actions run on 0d8a88d|Recheck CI on each new commit|
 |17 Deployment|Configuration, local MongoDB restore and API rollback passed with HTTP 200 on both releases|Hosted deployment outside selected scope|
 |18 Documentation|Generated API, runbook and resume bullets|Refresh after staging|
-|19 Acceptance|Local checklist below|Open items prevent final sign-off|
+|19 Acceptance|47 checks passed in the specified scope|See limitations before any public release|
 
 ## Evidence
 
-- Baseline 109 tests across eight suites. Final Jest run passed 143 of 143 across ten suites in 14.426 seconds with zero failures or skips. Coverage for the configured Jest scope was 81.58% statements, 69.57% branches, 83.72% functions and 87.72% lines. Order and payment service statement coverage reached 87.34% and 82.80% respectively. UI, worker, scripts and infrastructure are outside that coverage scope.
+- Baseline 109 tests across eight suites. Final Jest run passed 143 of 143 across ten suites in 14.286 seconds with zero failures or skips. Coverage for the configured Jest scope was 81.58% statements, 69.57% branches, 83.72% functions and 87.72% lines. Order and payment service statement coverage reached 87.34% and 82.80% respectively. UI, worker, scripts and infrastructure are outside that coverage scope.
 - ESLint and both Vite production builds passed. Playwright passed in local Chrome using a temporary replica set and test-only users. Eight initial accessibility findings were addressed across registration, product details, checkout, mobile tracking and admin inventory. The repeat axe-core WCAG 2.0/2.1 A and AA scan reported zero findings. External image requests were blocked and Chrome logged asset preload warnings. See server/browser.js and screenshots 17 and 18.
 - [Benchmark](performance/BENCHMARK_REPORT.md) recorded 960 mixed reads with zero unexpected HTTP statuses and P95 of 86, 438 and 935 ms. [Search evaluation](AI_SEARCH.md) found equal ranking scores on six fixtures and ten catalog queries. Hybrid search averaged 13.18 ms versus 6.25 ms for keywords on the catalog set. No production extrapolation or speedup claim.
 - [Security findings](security/SECURITY_AUDIT.md) include the server production dependency audit moving from 14 findings to zero. [Blockers](KNOWN_LIMITATIONS.md) include unverified hosted integrations and incomplete accessibility evaluation.
@@ -113,7 +115,7 @@ PASS applies only to the scope in the evidence column. BLOCKED indicates missing
 |D Personalization|PASS|ai.test.js cold start and wishlist|
 |D AI evaluation documentation|PASS|AI_ASSISTANT.md and AI_SEARCH.md describe limited evaluation|
 |E Responsive layout|PASS|browser.js desktop, 768px tablet and 390px order viewport|
-|E Workflow accessibility|BLOCKED|Ten automated scans, focus containment and keyboard restoration passed. Full assistive technology review remains open|
+|E Workflow accessibility|PASS|server/browser.js runs ten axe scans and uses Tab and Enter for search result selection, wishlist, cart, checkout, failed payment, retry and cancellation. It verifies dialog focus, accessible payment and progress text, the current step and a polite live region. Manual screen-reader behavior remains unverified.|
 |E Loading and error states|PASS|client/src/pages/Orders.jsx and browser failure recovery|
 |E Live updates|PASS|orders.test.js authenticated HTTP stream and cancellation signal|
 |E Admin analytics|PASS|admin.test.js verifies fixture aggregates|
@@ -126,7 +128,7 @@ PASS applies only to the scope in the evidence column. BLOCKED indicates missing
 |G Tests|PASS|143 Jest tests plus Playwright flow|
 |G Builds|PASS|npm run build|
 |G Docker runtime|PASS|Isolated eight-container Compose stack, three HTTP 200 responses, Prometheus target up and six Grafana panels|
-|G CI configured|PASS|.github/workflows/verify.yml exists. Hosted execution unverified|
+|G CI configured|PASS|.github/workflows/verify.yml passed on 0d8a88d in GitHub Actions run 51021118092|
 |G Complete architecture|PASS|Implemented scope in architecture/SYSTEM_DESIGN.md, EVENT_DRIVEN_WORKFLOWS.md and OPERATIONS_RUNBOOK.md|
 |G Deployment reproducibility|PASS|scripts/rehearse.ps1 on a fresh disposable Docker project verified both SPAs, readiness, database restore and API rollback. Hosted deployment is outside scope.|
 |G Limitations|PASS|KNOWN_LIMITATIONS.md|

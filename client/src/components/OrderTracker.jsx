@@ -26,9 +26,9 @@ export function OrderTracker({ order }) {
       {STEPS.map((s, i) => {
         const done = i <= current;
         return (
-          <li key={s} className="relative flex flex-col items-center text-center">
+          <li key={s} aria-current={i === current ? "step" : undefined} className="relative flex flex-col items-center text-center">
             {i > 0 && <span className={`absolute right-1/2 top-4 h-0.5 w-full ${i <= current ? 'bg-primary' : 'bg-line'}`} aria-hidden="true" />}
-            <span className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 ${done ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-muted'}`}>
+            <span aria-hidden="true" className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 ${done ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-muted'}`}>
               {done ? <Icon name="check" className="h-4 w-4" /> : <span className="text-xs">{i + 1}</span>}
             </span>
             <span className={`mt-2 text-xs font-medium ${done ? 'text-fg' : 'text-muted'}`}>{LABELS[s]}</span>

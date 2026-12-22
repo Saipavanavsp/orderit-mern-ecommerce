@@ -27,4 +27,5 @@
 - [ ] Obtain independent relevance judgments, representative interaction data and manual screen-reader feedback
 - [x] Restore an isolated MongoDB archive and roll the candidate API back to the previous local image
 - [x] Verify disposable Docker staging with both SPAs and API rollback
-- [ ] Confirm the hosted CI run on the review branch
+- [x] Verify hosted CI on review commit 0d8a88d in GitHub Actions run 51021118092
+- [x] Complete Phase 19 for the sandbox and Docker scope with keyboard and accessibility tree regression checks

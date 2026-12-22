@@ -55,14 +55,31 @@ try {
   const store = 'http://127.0.0.1:15173';
   const admin = 'http://127.0.0.1:15174';
   const button = name => page.getByRole('button', { name, exact: true });
+  // Reach the control through normal tab order, without injecting focus.
+  async function tabTo(target) {
+    await expect(target).toBeVisible();
+    for (let step = 0; step < 120; step++) {
+      if (await target.evaluate(node => node === node.ownerDocument.activeElement)) {
+        await expect(target).toBeInViewport();
+        return;
+      }
+      await page.keyboard.press('Tab');
+    }
+    throw new Error('Keyboard could not reach ' + target);
+  }
+  async function activate(target) {
+    await tabTo(target);
+    await page.keyboard.press('Enter');
+  }
   async function login(site, email) {
     await page.goto(site + '/login');
     await page.locator('#email').fill(email);
     await page.locator('#password').fill(PASSWORD);
-    await page.locator('button[type=submit]').click();
+    await activate(page.locator('button[type=submit]'));
     await page.waitForURL(url => url.pathname !== '/login');
   }
   await page.goto(store + '/register');
+  await tabTo(page.locator('#name'));
   await page.locator('#name').fill('Test Registration');
   await page.keyboard.press('Tab');
   await expect(page.locator('#email')).toBeFocused();
@@ -70,7 +87,7 @@ try {
   await page.locator('#password').fill(PASSWORD);
   await page.locator('#confirm').fill(PASSWORD);
   await audit('registration');
-  await button('Create account').click();
+  await activate(button('Create account'));
   await page.waitForURL(url => url.pathname !== '/register');
   await page.context().clearCookies();
   await login(store, 'buyer@example.com');
@@ -87,26 +104,26 @@ try {
   await expect(result).toBeVisible();
   await audit('tablet search');
   expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
-  await result.click();
+  await activate(page.getByRole('link', { name: /Samsung Galaxy M14 5G/ }).first());
   await page.waitForURL('**/product/*');
   await audit('detail');
-  await button('Add to wishlist').first().click();
+  await activate(button('Add to wishlist').first());
   await expect(button('Remove from wishlist').first()).toBeVisible();
   const cart = page.waitForResponse(r => r.url().endsWith('/cart/items') && r.status() === 201);
-  await button('Add to cart').first().click();
+  await activate(button('Add to cart').first());
   await cart;
   await page.goto(store + '/');
   await expect(page.getByRole('heading', { name: 'Recently viewed' })).toBeVisible();
   await page.getByLabel(/Personalize this homepage/).uncheck();
   await expect(page.getByRole('heading', { name: 'Recently viewed' })).toHaveCount(0);
   await page.goto(store + '/cart');
-  await button('Proceed to checkout').focus();
+  await tabTo(button('Proceed to checkout'));
   await audit('tablet cart');
   await page.keyboard.press('Enter');
   await page.setViewportSize({ width: 1366, height: 820 });
   await button('Place order & pay').waitFor();
   await audit('checkout');
-  await button('Place order & pay').click();
+  await activate(button('Place order & pay'));
   await button('Simulate a failed payment').waitFor();
   const closePayment = button('Close dialog');
   await expect(closePayment).toBeFocused();
@@ -115,10 +132,11 @@ try {
   await page.keyboard.press('Tab');
   await expect(closePayment).toBeFocused();
   await audit('payment dialog');
-  await button('Simulate a failed payment').click();
+  expect(await page.getByRole('dialog').ariaSnapshot()).toContain('Simulate a failed payment');
+  await activate(button('Simulate a failed payment'));
   await page.waitForURL('**/orders/*');
-  await button(/^Pay /).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: /^Pay / }).click();
+  await activate(button(/^Pay /).first());
+  await activate(page.getByRole('dialog').getByRole('button', { name: /^Pay / }));
   await expect(page.getByText(/Merchant update.*processing/)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByLabel('Order progress')).toBeVisible();
@@ -126,8 +144,12 @@ try {
   await expect(page.getByText('Payment successful. Your order is confirmed.')).toBeHidden({ timeout: 9000 });
   if (process.env.CAPTURE_UI) await page.screenshot({ path: 'docs/screenshots/17-mobile-order.png' });
   await audit('tracking');
+  const progress = page.getByRole('list', { name: 'Order progress' });
+  expect(await progress.ariaSnapshot()).toContain('Confirmed');
+  await expect(progress.locator('[aria-current="step"]')).toContainText('Confirmed');
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: /Merchant update/i })).toHaveCount(1);
   async function checkDrawer(opener, title) {
-    await opener.focus();
+    await tabTo(opener);
     await page.keyboard.press('Enter');
     const drawer = page.getByRole('dialog', { name: title });
     await expect(drawer).toBeVisible();
@@ -146,8 +168,8 @@ try {
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
-  await button('Cancel order').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel order' }).click();
+  await activate(button('Cancel order'));
+  await activate(page.getByRole('dialog').getByRole('button', { name: 'Cancel order' }));
   await expect(page.getByText('Test refund recorded.')).toBeVisible();
   console.log('Storefront flow passed');
   await page.setViewportSize({ width: 1366, height: 820 });
