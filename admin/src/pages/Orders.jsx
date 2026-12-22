@@ -9,17 +9,28 @@ import { Button, EmptyState, ErrorState, Field, PageHeader, Pagination, StatusBa
 import { Icon } from '../components/Icon.jsx';
 import { ORDER_STATUS_STYLES, capitalize, formatAmount, formatDate, formatDateTime, formatPrice } from '../utils/format.js';
 
-const PAYMENT_STYLES = { paid: 'bg-success-50 text-success', pending: 'bg-warning-50 text-warning', failed: 'bg-danger-50 text-danger', refunded: 'bg-subtle text-muted' };
-const STATUSES = ['all', 'pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+const PAYMENT_STYLES = { paid: 'bg-success-50 text-success', pending: 'bg-warning-50 text-warning', failed: 'bg-danger-50 text-danger', refund_pending: 'bg-warning-50 text-warning', refunded: 'bg-subtle text-muted' };
+const STATUSES = ['all', 'pending', 'processing', 'packed', 'cancellation_requested', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'returned', 'cancelled'];
 // Mirrors server TRANSITIONS
-const NEXT = { pending: ['processing', 'cancelled'], processing: ['shipped', 'cancelled'], shipped: ['delivered'], delivered: [], cancelled: [] };
+const NEXT = {
+  pending: ['processing', 'cancelled'],
+  processing: ['packed', 'shipped', 'cancelled'],
+  packed: ['shipped', 'cancelled'],
+  cancellation_requested: ['cancelled', 'packed'],
+  shipped: ['out_for_delivery', 'delivered'],
+  out_for_delivery: ['delivered'],
+  delivered: [],
+  return_requested: ['returned', 'delivered'],
+  returned: [],
+  cancelled: [],
+};
 
 export function OrdersList() {
   useDocumentTitle('Orders');
   const toast = useToast();
   const [f, setF] = useState({ status: 'all', paymentStatus: 'all', search: '', from: '', to: '', page: 1 });
   const search = useDebounce(f.search, 300);
-  const params = { status: f.status, paymentStatus: f.paymentStatus, page: f.page, limit: 20, search: search || undefined, from: f.from || undefined, to: f.to ? `${f.to}T23:59:59` : undefined };
+  const params = { review: f.review, status: f.status, paymentStatus: f.paymentStatus, page: f.page, limit: 20, search: search || undefined, from: f.from || undefined, to: f.to ? `${f.to}T23:59:59` : undefined };
   const { data, loading, error, reload } = useAsync(() => orderApi.list(params), [JSON.stringify(params)]);
   const orders = data?.data.orders || [];
   const counts = data?.data.statusCounts || {};
@@ -32,6 +43,10 @@ export function OrdersList() {
         subtitle={data ? `${data.meta.total} orders match` : undefined}
         actions={<button type="button" className="btn-outline" onClick={() => orderApi.exportCsv({ status: f.status, from: params.from, to: params.to }).catch((e) => toast.error(errorMessage(e)))}><Icon name="download" className="h-4 w-4" /> Export CSV</button>}
       />
+      <label className="mb-4 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={Boolean(f.review)} onChange={e => set({ review: e.target.checked ? 'open' : undefined })} />
+        Show orders awaiting risk review
+      </label>
       <div className="mb-3 flex gap-2 overflow-x-auto" role="tablist">
         {STATUSES.map((s) => (
           <button key={s} type="button" role="tab" aria-selected={f.status === s} onClick={() => set({ status: s })} className={`chip whitespace-nowrap ${f.status === s ? 'border-primary bg-primary text-white' : 'hover:bg-subtle'}`}>
@@ -42,7 +57,7 @@ export function OrdersList() {
       <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
         <input className="input" aria-label="Search orders" placeholder="Order number, customer name or email" value={f.search} onChange={(e) => set({ search: e.target.value })} />
         <select className="input" aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
-          {['all', 'pending', 'paid', 'failed', 'refunded'].map((s) => <option key={s} value={s}>{s === 'all' ? 'Any payment status' : capitalize(s)}</option>)}
+          {['all', 'pending', 'paid', 'failed', 'refund_pending', 'refunded'].map((s) => <option key={s} value={s}>{s === 'all' ? 'Any payment status' : capitalize(s)}</option>)}
         </select>
         <input type="date" className="input" aria-label="From date" value={f.from} onChange={(e) => set({ from: e.target.value })} />
         <input type="date" className="input" aria-label="To date" value={f.to} onChange={(e) => set({ to: e.target.value })} />
@@ -56,7 +71,9 @@ export function OrdersList() {
                 <tbody>
                   {orders.map((o) => (
                     <tr key={o._id}>
-                      <td><Link className="font-medium text-primary hover:underline" to={`/orders/${o._id}`}>#{o.orderNumber}</Link></td>
+                      <td><Link className="font-medium text-primary hover:underline" to={`/orders/${o._id}`}>#{o.orderNumber}</Link>
+                        {o.risk?.decision === 'open' && <p className="text-xs text-warning">Review &middot; {o.risk.level}</p>}
+                        {o.expiresAt && <p className="text-xs text-muted">Held until {formatDateTime(o.expiresAt)}</p>}</td>
                       <td><p>{o.user?.name}</p><p className="text-xs text-muted">{o.user?.email}</p></td>
                       <td className="whitespace-nowrap text-muted">{formatDateTime(o.createdAt)}</td>
                       <td>{o.items.reduce((s, i) => s + i.quantity, 0)}</td>
@@ -115,6 +132,20 @@ export function OrderDetail() {
         subtitle={`Placed ${formatDateTime(order.createdAt)} by ${order.user?.name} (${order.user?.email})`}
         actions={<Link to="/orders" className="btn-outline"><Icon name="arrow-left" className="h-4 w-4" /> All orders</Link>}
       />
+      {order.risk && <section className="card mb-4 p-4">
+        <h2 className="font-semibold">Experimental risk review &middot; {order.risk.level} ({order.risk.score}/100)</h2>
+        <p>{order.risk.reasons.join(' \u00b7 ') || 'No signals'} &middot; {order.risk.decision}</p>
+        {order.risk.decision === 'open' && <div className="mt-2 flex gap-2">
+          {['cleared', 'flagged'].map(decision => <button key={decision} className="btn-outline" disabled={Boolean(busy)}
+            onClick={async () => {
+              if (!await confirm({ title: 'Mark as ' + decision + '?', message: 'This records a final review decision. Fulfillment continues independently.' })) return;
+              setBusy('review');
+              try { await orderApi.review(id, decision); reload(); }
+              catch (err) { toast.error(errorMessage(err)); }
+              finally { setBusy(''); }
+            }}>Mark {decision}</button>)}
+        </div>}
+      </section>}
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <section className="card overflow-hidden">
@@ -166,7 +197,7 @@ export function OrderDetail() {
                 <div className="flex flex-wrap gap-2">
                   {nextStatuses.map((s) => (
                     <Button key={s} className={s === 'cancelled' ? 'btn-outline text-danger' : 'btn-primary'} loading={busy === s} disabled={Boolean(busy)} onClick={() => update(s)}>
-                      {s === 'cancelled' ? 'Cancel order' : `Mark ${s}`}
+                      {s === 'cancelled' ? 'Cancel order' : order.status === 'return_requested' ? (s === 'returned' ? 'Received and restock' : 'Decline return') : order.status === 'cancellation_requested' ? 'Decline cancellation' : 'Mark ' + s.replaceAll('_', ' ')}
                     </Button>
                   ))}
                 </div>
@@ -180,7 +211,18 @@ export function OrderDetail() {
             {order.paidAt && <p className="flex justify-between"><span className="text-muted">Paid at</span><span>{formatDateTime(order.paidAt)}</span></p>}
             {payments.length > 0 && (
               <ul className="mt-2 space-y-1 border-t border-line pt-2 text-xs text-muted">
-                {payments.map((p) => <li key={p._id}>{p.provider} · {p.status} · {formatDate(p.createdAt)} {p.providerPaymentId && `· ${p.providerPaymentId}`}</li>)}
+                {payments.map(p => (
+                  <li key={p._id}>
+                    {p.provider} · {p.status} · {formatDate(p.createdAt)} {p.providerPaymentId && '· ' + p.providerPaymentId}
+                    {p.history?.length > 0 && (
+                      <ol aria-label="Payment history" className="ml-5 list-decimal">
+                        {p.history.map((entry, index) => (
+                          <li key={index}>{entry.status.replaceAll('_', ' ')} · <time dateTime={entry.at}>{formatDateTime(entry.at)}</time></li>
+                        ))}
+                      </ol>
+                    )}
+                  </li>
+                ))}
               </ul>
             )}
           </section>

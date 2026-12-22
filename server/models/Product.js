@@ -23,6 +23,8 @@ const productSchema = new mongoose.Schema(
   {
     name: { type: String, required: [true, 'Product name is required'], trim: true, maxlength: 200 },
     slug: { type: String, unique: true, lowercase: true, index: true },
+    inventoryAlert: { type: String, select: false },
+    variantGroup: { type: String, trim: true, lowercase: true, maxlength: 60, index: true },
     sku: { type: String, trim: true, uppercase: true, sparse: true, unique: true },
     brand: { type: mongoose.Schema.Types.ObjectId, ref: 'Brand', required: true, index: true },
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true, index: true },
@@ -43,6 +45,13 @@ const productSchema = new mongoose.Schema(
     tags: { type: [String], default: [], index: true },
     isFeatured: { type: Boolean, default: false, index: true },
     isActive: { type: Boolean, default: true, index: true },
+    adjustments: {
+      type: [new mongoose.Schema({
+        by: mongoose.Schema.Types.ObjectId, before: Number, after: Number, at: Date,
+      }, { _id: false })],
+      select: false,
+    },
+    reservedCount: { type: Number, default: 0, min: 0 },
     soldCount: { type: Number, default: 0, min: 0 },
     // Provenance of dataset-derived products (see docs/DATASETS.md and docs/IMAGE_REPORT.md)
     source: {

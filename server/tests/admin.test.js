@@ -1,4 +1,7 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { reconcileStock } from '../services/reconcile.js';
+import { Notification } from '../models/Notification.js';
+import { Delivery, deliver } from '../services/delivery.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
@@ -223,4 +226,113 @@ describe('Image uploads', () => {
     const res = await customer.post(`${API}/uploads/images`).attach('images', png, { filename: 'dot.png', contentType: 'image/png' });
     expect(res.status).toBe(403);
   });
+});
+
+test('large order receives a private advisory review with one final decision', async () => {
+  const { agent } = await createUserAgent();
+  await agent.post(API + '/cart/items').send({ productId: String(catalog.products[0]._id), quantity: 8 }).expect(201);
+  const res = await agent.post(API + '/orders').send({ shippingAddress: address, paymentMethod: 'cod' }).expect(201);
+  const { order } = res.body.data;
+  expect(order.risk).toBeUndefined();
+  const url = API + '/admin/orders/' + order._id;
+  const list = await admin.get(API + '/admin/orders?review=open').expect(200);
+  expect(list.body.data.orders.some(o => o._id === order._id && o.risk.score === 40)).toBe(true);
+  await agent.put(url + '/review').send({ decision: 'cleared' }).expect(403);
+  await admin.put(url + '/review').send({ decision: 'cleared' }).expect(200);
+  await admin.put(url + '/review').send({ decision: 'flagged' }).expect(409);
+  const checked = (await admin.get(url)).body.data.order;
+  expect(checked.risk.reviewer).toBe(String(adminUser._id));
+  expect(checked.status).toBe('processing');
+});
+
+test('a stale inventory edit cannot overwrite another adjustment', async () => {
+  const id = catalog.products[2]._id;
+  const { stock } = await Product.findById(id);
+  const url = API + '/admin/products/' + id + '/stock';
+  const changes = await Promise.all([1, 2].map(n => admin.patch(url).send({ stock: stock + n, expected: stock })));
+  expect(changes.map(r => r.status).sort()).toEqual([200, 409]);
+  const saved = await Product.findById(id).select('+adjustments');
+  expect(saved.adjustments.at(-1).before).toBe(stock);
+  expect(saved.adjustments.at(-1).after).toBe(saved.stock);
+});
+
+test('packed cancellation review, shipment and owner return restore stock only once', async () => {
+  const { agent } = await createUserAgent();
+  const id = catalog.products[0]._id;
+  const before = (await Product.findById(id)).stock;
+  await agent.post(API + '/cart/items').send({ productId: String(id) }).expect(201);
+  const placed = await agent.post(API + '/orders').send({ shippingAddress: address, paymentMethod: 'cod' }).expect(201);
+  const path = '/orders/' + placed.body.data.order._id;
+  const update = status => admin.put(API + '/admin' + path + '/status').send({ status });
+  await update('packed').expect(200);
+  await agent.put(API + path + '/cancel').send({}).expect(200);
+  await update('shipped').expect(400);
+  for (const s of ['packed', 'shipped', 'out_for_delivery', 'delivered']) await update(s).expect(200);
+  await customer.put(API + path + '/return').send({}).expect(404);
+  await agent.put(API + path + '/return').send({}).expect(200);
+  const result = await update('returned').expect(200);
+  expect(result.body.data.order.paymentStatus).toBe('refunded');
+  await update('returned').expect(400);
+  expect((await Product.findById(id)).stock).toBe(before);
+});
+
+test('stock audit alerts once per discrepancy and leaves physical stock untouched', async () => {
+  const id = catalog.products[0]._id;
+  const before = (await Product.findById(id)).stock;
+  await Product.updateOne({ _id: id }, { reservedCount: 2 });
+  await Promise.all([reconcileStock(), reconcileStock()]);
+  expect(await Notification.countDocuments({ user: adminUser._id, title: 'Stock hold discrepancy' })).toBe(1);
+  const checked = await Product.findById(id).select('+inventoryAlert');
+  expect(checked.inventoryAlert).toContain('recorded 2');
+  expect(checked.stock).toBe(before);
+  await Product.updateOne({ _id: id }, { reservedCount: 0 });
+  await reconcileStock();
+  expect((await Product.findById(id).select('+inventoryAlert')).inventoryAlert).toBeUndefined();
+});
+
+test('admin cohort reconciles completed refunds and repeat buyers', async () => {
+  const res = await admin.get(API + '/admin/analytics/sales?days=30').expect(200);
+  const { outcomes } = res.body.data;
+  expect(outcomes.refunds).toBeGreaterThan(0);
+  expect(outcomes.net).toBeCloseTo(outcomes.gross - outcomes.refunds);
+  expect(outcomes.repeat).toBeLessThanOrEqual(outcomes.buyers);
+});
+
+test('delivery leases recover after a crash, reject competing sends and allow admin retry', async () => {
+  const id = 'lease-fixture';
+  await Delivery.create({ _id: id, kind: 'confirmation', attempts: 11, lease: 'old', due: new Date(0) });
+  await expect(deliver(id, async () => { throw new Error('SMTP outage'); })).rejects.toThrow('SMTP outage');
+  const jobs = API + '/admin/jobs';
+  const report = await admin.get(jobs).expect(200);
+  const job = report.body.data.failures.find(f => f.id === 'delivery-' + id);
+  expect(job.attempts).toBe(12);
+  const path = jobs + '/' + job.id + '/retry';
+  await customer.post(path).send({}).expect(403);
+  await admin.post(path).send({}).expect(200);
+  await admin.post(path).send({}).expect(409);
+  let calls = 0;
+  const handler = async () => { calls++; };
+  await Promise.all([deliver(id, handler), deliver(id, handler)]);
+  await deliver(id, handler);
+  expect(calls).toBe(1);
+  expect((await Delivery.findById(id)).state).toBe('done');
+});
+
+test('admin activity counts recommendation visits and searches without retaining query terms', async () => {
+  await customer.get(API + '/products/' + catalog.products[0].slug + '?via=recommendation').expect(200);
+  await customer.get(API + '/products?search=privatephrase').expect(200);
+  const res = await admin.get(API + '/admin/analytics/sales?days=30').expect(200);
+  expect(res.body.data.activity.recommendedViews).toBeGreaterThan(0);
+  expect(res.body.data.activity.searches).toBeGreaterThan(0);
+  expect(JSON.stringify(res.body.data.activity)).not.toContain('privatephrase');
+});
+
+test('console recovery leaves pending SMTP deliveries untouched', async () => {
+  const { Delivery, drainMail } = await import('../services/delivery.js');
+  await Delivery.create(['console', 'smtp'].map(transport => ({
+    _id: 'recover-' + transport, kind: 'status', transport, due: new Date(0),
+  })));
+  await drainMail();
+  expect((await Delivery.findById('recover-console')).state).toBe('done');
+  expect((await Delivery.findById('recover-smtp')).attempts).toBe(0);
 });

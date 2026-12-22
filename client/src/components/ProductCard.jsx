@@ -44,7 +44,7 @@ function ProductCardBase({ product }) {
       >
         <Icon name="heart" className="h-4 w-4" filled={wished} />
       </button>
-      <Link to={`/product/${product.slug}`} className="flex flex-1 flex-col">
+      <Link to={'/product/' + product.slug + (product.recommendation ? '?via=recommendation' : '')} className="flex flex-1 flex-col">
         <div className="relative aspect-square bg-white p-4">
           <ProductImage src={product.images?.[0]?.url} alt={product.images?.[0]?.alt || product.name} />
           {product.discountPercent >= 10 && !out && (
@@ -61,6 +61,8 @@ function ProductCardBase({ product }) {
           <h3 className="line-clamp-2 text-sm text-fg group-hover:text-primary">{product.name}</h3>
           <div className="flex items-center gap-2">
             <RatingBadge value={product.rating} />
+            {product.recommendation?.reasons?.length > 0 && <span className="text-xs text-muted">{product.recommendation.reasons[0]}</span>}
+            {product.matchReasons?.length > 0 && <span className="text-xs text-muted">{product.matchReasons.at(-1)}</span>}
             {product.numReviews > 0 && <span className="text-xs text-muted">({product.numReviews})</span>}
           </div>
           <div className="mt-auto pt-1">

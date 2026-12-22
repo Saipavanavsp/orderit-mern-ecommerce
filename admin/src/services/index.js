@@ -9,6 +9,8 @@ export const authApi = {
 };
 
 export const dashboardApi = {
+  jobs: () => get('/admin/jobs'),
+  retry: id => post('/admin/jobs/' + encodeURIComponent(id) + '/retry', {}),
   dashboard: () => get('/admin/dashboard'),
   sales: (params) => get('/admin/analytics/sales', params),
   topProducts: (limit = 10) => get('/admin/analytics/top-products', { limit }),
@@ -23,7 +25,7 @@ export const productApi = {
   update: (id, body) => put(`/products/${id}`, body),
   remove: (id) => del(`/products/${id}`),
   bulkStatus: (ids, isActive) => put('/admin/products/bulk-status', { ids, isActive }),
-  setStock: (id, stock) => patch(`/admin/products/${id}/stock`, { stock }),
+  setStock: (id, stock, expected) => patch(`/admin/products/${id}/stock`, { stock, expected }),
   lowStock: (threshold) => get('/admin/inventory/low-stock', threshold ? { threshold } : undefined),
   exportCsv: () => download('/admin/export/products', undefined, 'products.csv'),
 };
@@ -42,6 +44,7 @@ export const catalogApi = {
 export const orderApi = {
   list: (params) => get('/admin/orders', params),
   get: (id) => get(`/admin/orders/${id}`),
+  review: (id, decision) => put('/admin/orders/' + id + '/review', { decision }),
   setStatus: (id, body) => put(`/admin/orders/${id}/status`, body),
   exportCsv: (params) => download('/admin/export/orders', params, 'orders.csv'),
 };

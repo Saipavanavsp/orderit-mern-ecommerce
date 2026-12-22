@@ -1,4 +1,5 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { endpointQuota } from '../services/cache.js';
 import { Router } from 'express';
 import * as ctrl from '../controllers/auth.controller.js';
 import { optionalAuth, protect } from '../middleware/auth.js';
@@ -16,7 +17,7 @@ import {
 const router = Router();
 
 router.post('/register', registerLimiter, validate({ body: registerSchema }), ctrl.register);
-router.post('/login', loginLimiter, validate({ body: loginSchema }), ctrl.login);
+router.post('/login', loginLimiter, endpointQuota('login', 10, 900), validate({ body: loginSchema }), ctrl.login);
 router.post('/refresh', ctrl.refresh);
 router.post('/logout', ctrl.logout);
 router.get('/me', protect, ctrl.me);

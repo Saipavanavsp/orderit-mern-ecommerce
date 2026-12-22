@@ -1,4 +1,5 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { useDialogFocus } from '../components/useDialogFocus.js';
 import { useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -55,6 +56,7 @@ export function AdminLayout() {
   const toast = useToast();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const dialog = useDialogFocus(open, () => setOpen(false));
 
   if (status !== 'ready') return <div className="flex min-h-screen items-center justify-center text-muted"><Spinner className="h-6 w-6" /></div>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
@@ -63,9 +65,9 @@ export function AdminLayout() {
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-r border-line bg-surface lg:block"><Sidebar /></aside>
       {open && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 lg:hidden" ref={dialog} tabIndex={-1} role="dialog" aria-label="Admin navigation" aria-modal="true">
           <div className="absolute inset-0 bg-slate-900/50" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-64 bg-surface shadow-pop"><Sidebar onNavigate={() => setOpen(false)} /></aside>
+          <aside className="absolute inset-y-0 left-0 w-64 bg-surface shadow-pop"><button type="button" className="btn-ghost" onClick={() => setOpen(false)}>Close navigation</button><Sidebar onNavigate={() => setOpen(false)} /></aside>
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">

@@ -1,36 +1,53 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
 import { Product } from '../models/Product.js';
 import { ApiError } from '../utils/ApiError.js';
-import { logger } from '../utils/logger.js';
+import { invalidate } from './cache.js';
+import { afterCommit, transactional } from './commerce.js';
 
 /**
  * Atomically decrements stock for every order line. Each update only succeeds when enough stock
  * remains ({ stock: { $gte: qty } }), so concurrent checkouts can never oversell. If any line fails,
  * the lines already decremented are rolled back (works without replica-set transactions).
  */
-export async function reserveStock(items) {
+export async function reserveStock(items, held = false) {
+  afterCommit(() => invalidate());
   const done = [];
   for (const item of items) {
-    const res = await Product.updateOne(
-      { _id: item.product, stock: { $gte: item.quantity } },
-      { $inc: { stock: -item.quantity, soldCount: item.quantity } },
-    );
-    if (res.modifiedCount !== 1) {
-      await releaseStock(done);
-      throw new ApiError(409, `Sorry, "${item.name}" no longer has enough stock`);
+    try {
+      const res = await Product.updateOne(
+        { _id: item.product, isActive: true, stock: { $gte: item.quantity } },
+        { $inc: { stock: -item.quantity, [held ? 'reservedCount' : 'soldCount']: item.quantity } },
+      );
+      if (!res.modifiedCount) throw new ApiError(409, 'Insufficient stock for ' + item.name);
+      done.push(item);
+    } catch (err) {
+      if (!transactional()) await releaseStock(done, held);
+      throw err;
     }
-    done.push(item);
   }
 }
 
 /** Restores stock (e.g. on cancellation) and reverses sold counts. */
-export async function releaseStock(items) {
+export async function releaseStock(items, held = false) {
+  afterCommit(() => invalidate());
   for (const item of items) {
-    try {
-      await Product.updateOne({ _id: item.product }, { $inc: { stock: item.quantity, soldCount: -item.quantity } });
-    } catch (err) {
-      logger.error(`Failed to restore stock for ${item.product}: ${err.message}`);
-    }
+    const field = held ? 'reservedCount' : 'soldCount';
+    const result = await Product.updateOne(
+      { _id: item.product, [field]: { $gte: item.quantity } },
+      { $inc: { stock: item.quantity, [field]: -item.quantity } },
+    );
+    if (held && !result.modifiedCount) throw new ApiError(409, 'Stock hold missing');
+  }
+}
+
+export async function commitStock(items) {
+  afterCommit(() => invalidate());
+  for (const item of items) {
+    const result = await Product.updateOne(
+      { _id: item.product, reservedCount: { $gte: item.quantity } },
+      { $inc: { reservedCount: -item.quantity, soldCount: item.quantity } },
+    );
+    if (!result.modifiedCount) throw new ApiError(409, 'Stock hold missing');
   }
 }
 

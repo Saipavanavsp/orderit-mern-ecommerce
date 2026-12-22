@@ -1,5 +1,7 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
 // Natural-language query parser: "phone under 20000 with good camera" -> structured filters.
+import { similarity } from './vectorIndex.js';
+import { embed, fuse } from './discovery.js';
 import { Brand } from '../models/Brand.js';
 import { listProducts } from './product.service.js';
 
@@ -178,8 +180,10 @@ export function parseQuery(query, brands = []) {
   // 2) Otherwise fall back to broad category words ("phone", "appliances", "clothes"). Feature words
   //    such as "camera" in "phone with good camera" stay as search keywords.
   if (!filters.category) {
+    // A multi-lens camera specification can describe a phone in any category.
+    const categoryText = text.replace(/\b(?:dual|triple|quad|rear|front|selfie|\d+\s*mp) camera\b/g, ' ');
     for (const c of CATEGORY_KEYWORDS) {
-      if (c.words.some((w) => new RegExp(`\\b${w}\\b`).test(text))) {
+      if (c.words.some((w) => new RegExp(`\\b${w}\\b`).test(categoryText))) {
         filters.category = [c.slug];
         break;
       }
@@ -217,6 +221,17 @@ export async function naturalLanguageSearch(query, { page = 1, limit = 12 } = {}
   const base = { sort: 'relevance', page, limit, ...parsed.filters };
   let relaxed = false;
   let result = await listProducts({ ...base, search: parsed.keywords.join(' ') || undefined });
+  const semantic = similarity(parsed.keywords.join(' '));
+  if (base.sort === 'relevance' && parsed.keywords.length && (semantic || embed(query).some(Boolean)) &&
+      process.env.HYBRID_SEARCH !== 'off' && result.total <= 500) {
+    const pool = await listProducts({ ...base, page: 1, limit: 500 }, true);
+    if (pool.total <= 500) {
+      const lexical = result.total <= limit && page === 1 ? result :
+        await listProducts({ ...base, search: parsed.keywords.join(' '), page: 1, limit: 500 });
+      const ranked = fuse(query, lexical.items, pool.items, semantic);
+      result = { total: ranked.length, items: ranked.slice((page - 1) * limit, page * limit) };
+    }
+  }
   if (result.total === 0 && parsed.keywords.length && Object.keys(parsed.filters).length) {
     relaxed = true;
     result = await listProducts(base);

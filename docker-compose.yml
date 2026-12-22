@@ -1,5 +1,5 @@
 # Full stack with Docker:  Copy-Item .env.example .env ; docker compose up --build
-# Then seed once:          docker compose exec api node seed/seedData.js
+# Seed only a disposable empty development database. Production seeding is guarded.
 services:
   mongo:
     image: mongo:7
@@ -35,6 +35,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
       LOG_FORMAT: combined
     ports:
       - '${PORT:-5001}:${PORT:-5001}'
@@ -49,7 +51,7 @@ services:
     restart: unless-stopped
     depends_on: [api]
     ports:
-      - '${CLIENT_PORT:-5173}:80'
+      - '${CLIENT_PORT:-5173}:8080'
 
   admin:
     build:
@@ -59,7 +61,7 @@ services:
     restart: unless-stopped
     depends_on: [api]
     ports:
-      - '${ADMIN_PORT:-5174}:80'
+      - '${ADMIN_PORT:-5174}:8080'
 
 volumes:
   mongo-data:

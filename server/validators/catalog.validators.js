@@ -50,6 +50,7 @@ const specInput = z.object({ label: z.string().trim().min(1).max(80), value: z.s
 export const productCreateSchema = z
   .object({
     name: z.string().trim().min(3, 'Name must be at least 3 characters').max(200),
+    variantGroup: z.string().trim().max(60).optional(),
     sku: z.string().trim().max(40).optional(),
     brand: objectId,
     category: objectId,
@@ -69,7 +70,9 @@ export const productCreateSchema = z
 
 export const productUpdateSchema = z
   .object({
+    expectedStock: z.number().int().nonnegative(),
     name: z.string().trim().min(3).max(200),
+    variantGroup: z.string().trim().max(60).optional(),
     sku: z.string().trim().max(40),
     brand: objectId,
     category: objectId,
@@ -103,7 +106,7 @@ export const bulkStatusSchema = z.object({
   isActive: z.boolean(),
 });
 
-export const stockUpdateSchema = z.object({ stock: z.coerce.number().int().min(0).max(100000) });
+export const stockUpdateSchema = z.object({ expected: z.number().int().nonnegative().optional(), stock: z.coerce.number().int().min(0).max(100000) });
 
 // Update schemas are declared without defaults: in Zod 4 `.partial()` would still apply them
 // and silently reset fields the client did not send.

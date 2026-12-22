@@ -5,6 +5,7 @@ const inr2 = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR'
 export const formatPrice = (n) => inr.format(Math.round(n || 0));
 export const formatAmount = (n) => inr2.format(n || 0);
 
+/** @param {Intl.DateTimeFormatOptions} [opts] */
 export const formatDate = (d, opts = { day: 'numeric', month: 'short', year: 'numeric' }) =>
   d ? new Date(d).toLocaleDateString('en-IN', opts) : '';
 

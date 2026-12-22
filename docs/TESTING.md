@@ -80,3 +80,9 @@ Final verification run (14 Oct 2026, Windows 11, Node 24, MongoDB 8.2):
 | `npm run smoke` (live stack) | **17/17 steps passed** |
 | Browser run (headless Edge, both apps) | **27/27 steps passed**; the only console error is the intentional 403 from the "customer tries to log into admin" negative test |
 | Image validation | 1,138 / 1,141 image URLs passed; 3 thumbnails removed; 0 products dropped |
+
+## Remaining independent checks
+
+1. Use an isolated HTTPS test host with RAZORPAY_KEY_ID beginning with rzp_test_, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET supplied through backend secrets. Test a declined checkout followed by successful capture and cancellation. Verify the payment history, refund confirmation and unchanged stock on event replay. Retain redacted event IDs and timestamps only.
+2. With NVDA or VoiceOver and a keyboard, navigate registration, product filters, cart, checkout and payment recovery. Check that errors, order status and totals are announced, focus remains inside each open modal and Escape returns to its trigger. Repeat admin navigation, the payment timeline and stock edits. Record screen reader version, browser, steps, expected and actual announcements and any defects before sign-off.
+3. On an authorized review branch, run Verify OrderIt and record the commit, run URL and job results. Verify the deployed revision before doing a hosted rollback drill. Local browser tests and Docker tests are separate evidence.

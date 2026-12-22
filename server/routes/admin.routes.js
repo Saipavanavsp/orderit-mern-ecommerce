@@ -1,4 +1,6 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { jobStatus } from '../services/jobs.js';
 import { Router } from 'express';
 import * as admin from '../controllers/admin.controller.js';
 import * as products from '../controllers/product.controller.js';
@@ -17,7 +19,7 @@ import {
   userStatusSchema,
 } from '../validators/admin.validators.js';
 import { adminProductListQuery, bulkStatusSchema, stockUpdateSchema } from '../validators/catalog.validators.js';
-import { adminOrderListQuery, orderStatusSchema } from '../validators/order.validators.js';
+import { reviewDecision, adminOrderListQuery, orderStatusSchema } from '../validators/order.validators.js';
 import {
   adminReviewListQuery,
   couponCreateSchema,
@@ -28,6 +30,8 @@ import {
 
 const router = Router();
 router.use(...adminOnly);
+router.get('/jobs', asyncHandler(jobStatus));
+router.post('/jobs/:jobId/retry', asyncHandler(jobStatus));
 
 // Dashboard & analytics
 router.get('/dashboard', admin.dashboard);
@@ -45,6 +49,7 @@ router.patch('/products/:id/stock', validate({ params: idParam, body: stockUpdat
 router.get('/inventory/low-stock', validate({ query: lowStockQuery }), products.lowStock);
 
 // Orders
+router.put('/orders/:id/review', validate({ params: idParam, body: reviewDecision }), orders.reviewRisk);
 router.get('/orders', validate({ query: adminOrderListQuery }), orders.adminListOrders);
 router.get('/orders/:id', validate({ params: idParam }), orders.adminGetOrder);
 router.put('/orders/:id/status', validate({ params: idParam, body: orderStatusSchema }), orders.adminUpdateStatus);

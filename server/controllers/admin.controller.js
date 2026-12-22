@@ -1,4 +1,5 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { activityTotals } from '../services/activity.js';
 import * as analytics from '../services/analytics.service.js';
 import * as adminUsers from '../services/adminUser.service.js';
 import * as exportService from '../services/export.service.js';
@@ -9,7 +10,7 @@ import { paginationMeta, sendSuccess } from '../utils/response.js';
 
 export const dashboard = asyncHandler(async (_req, res) => sendSuccess(res, await analytics.dashboard()));
 export const summary = asyncHandler(async (_req, res) => sendSuccess(res, await analytics.summary()));
-export const sales = asyncHandler(async (req, res) => sendSuccess(res, { series: await analytics.salesSeries(req.query) }));
+export const sales = asyncHandler(async (req, res) => sendSuccess(res, { series: await analytics.salesSeries(req.query), outcomes: await analytics.outcomes(req.query), activity: await activityTotals(req.query) }));
 export const topProducts = asyncHandler(async (req, res) =>
   sendSuccess(res, { products: await analytics.topProducts(req.query.limit) }),
 );

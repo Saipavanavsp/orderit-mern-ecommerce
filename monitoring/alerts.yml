@@ -1,0 +1,9 @@
+groups:
+  - name: orderit
+    rules:
+      - alert: OrderItUnavailable
+        expr: up{job="orderit"} == 0
+        for: 1m
+      - alert: OrderItHighFailureRate
+        expr: rate(orderit_http_failures_total[5m]) / rate(orderit_http_requests_total[5m]) > 0.01
+        for: 5m

@@ -15,6 +15,7 @@ export const shippingAddressSchema = z.object({
 
 export const createOrderSchema = z
   .object({
+    checkoutKey: z.string().uuid().optional(),
     addressId: objectId.optional(),
     shippingAddress: shippingAddressSchema.optional(),
     saveAddress: z.boolean().optional().default(false),
@@ -36,7 +37,7 @@ export const cancelOrderSchema = z.object({ reason: z.string().trim().max(300).o
 export const myOrdersQuery = z.object({
   ...pagination,
   limit: z.coerce.number().int().min(1).max(50).default(10),
-  status: z.enum(['all', 'pending', 'processing', 'shipped', 'delivered', 'cancelled']).default('all'),
+  status: z.enum(['all', 'pending', 'processing', 'packed', 'cancellation_requested', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'returned', 'cancelled']).default('all'),
 });
 
 export const createPaymentSchema = z.object({ orderId: objectId });
@@ -47,10 +48,13 @@ export const simulatePaymentSchema = z.object({
   outcome: z.enum(['success', 'failure']).default('success'),
 });
 
+export const reviewDecision = z.object({ decision: z.enum(['cleared', 'flagged']) });
+
 export const adminOrderListQuery = z.object({
+  review: z.literal('open').optional(),
   ...pagination,
-  status: z.enum(['all', 'pending', 'processing', 'shipped', 'delivered', 'cancelled']).default('all'),
-  paymentStatus: z.enum(['all', 'pending', 'paid', 'failed', 'refunded']).default('all'),
+  status: z.enum(['all', 'pending', 'processing', 'packed', 'cancellation_requested', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'returned', 'cancelled']).default('all'),
+  paymentStatus: z.enum(['all', 'pending', 'paid', 'failed', 'refund_pending', 'refunded']).default('all'),
   paymentMethod: z.enum(['razorpay', 'cod']).optional(),
   search: z.string().trim().max(100).optional(),
   from: z.coerce.date().optional(),
@@ -58,7 +62,7 @@ export const adminOrderListQuery = z.object({
 });
 
 export const orderStatusSchema = z.object({
-  status: z.enum(['processing', 'shipped', 'delivered', 'cancelled']),
+  status: z.enum(['processing', 'packed', 'cancellation_requested', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'returned', 'cancelled']),
   note: z.string().trim().max(300).optional().default(''),
   trackingNumber: z.string().trim().max(60).optional(),
 });

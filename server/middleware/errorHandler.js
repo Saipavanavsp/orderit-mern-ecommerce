@@ -8,7 +8,7 @@ import { logger } from '../utils/logger.js';
 import { formatZodIssues } from './validate.js';
 
 export function notFound(req, _res, next) {
-  next(ApiError.notFound(`Route not found: ${req.method} ${req.originalUrl}`));
+  next(ApiError.notFound(`Route not found: ${req.method} ${req.path}`));
 }
 
 function normalize(err) {
@@ -42,7 +42,7 @@ function normalize(err) {
 export function errorHandler(err, req, res, _next) {
   const apiErr = normalize(err);
   if (apiErr.statusCode >= 500) {
-    logger.error(`${req.method} ${req.originalUrl} ->`, apiErr.original || err);
+    logger.error(JSON.stringify({ method: req.method, requestId: res.get('X-Request-ID'), status: apiErr.statusCode }));
   }
   const body = { success: false, message: apiErr.message };
   if (apiErr.details) body.errors = apiErr.details;

@@ -1,12 +1,15 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
 import { Coupon } from '../models/Coupon.js';
 import { ApiError } from '../utils/ApiError.js';
-import { formatINR, round2 } from '../utils/format.js';
+import { paise } from './pricing.service.js';
+import { formatINR } from '../utils/format.js';
 
 export function discountFor(coupon, subtotal) {
-  if (coupon.discountType === 'flat') return Math.min(coupon.discountValue, subtotal);
-  const raw = (subtotal * coupon.discountValue) / 100;
-  return round2(coupon.maxDiscount ? Math.min(raw, coupon.maxDiscount) : raw);
+  const base = paise(subtotal);
+  const value = paise(coupon.discountValue);
+  if (coupon.discountType === 'flat') return Math.min(value, base) / 100;
+  const discount = Number((BigInt(base) * BigInt(value) + 5000n) / 10000n);
+  return Math.min(discount, coupon.maxDiscount ? paise(coupon.maxDiscount) : base, base) / 100;
 }
 
 /** Throws a user-friendly ApiError when the coupon cannot be used; returns { coupon, discount } otherwise. */

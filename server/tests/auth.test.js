@@ -209,3 +209,10 @@ describe('Users: profile & addresses', () => {
     expect(res.body.data.user.name).toBe('Neha');
   });
 });
+
+test('browser writes reject untrusted origins and cross-site requests without an origin', async () => {
+  for (const [header, value] of [['Origin', 'https://untrusted.invalid'], ['Sec-Fetch-Site', 'cross-site']]) {
+    await request(app).post(API + '/auth/login').set(header, value).send({}).expect(403);
+  }
+  await request(app).post(API + '/auth/login').set('Origin', 'http://localhost:5173').send({}).expect(400);
+});

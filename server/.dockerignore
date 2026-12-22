@@ -5,3 +5,4 @@ tests
 uploads/*
 seed/data/raw
 npm-debug.log
+.env.*

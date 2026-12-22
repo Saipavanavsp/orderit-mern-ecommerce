@@ -1,0 +1,64 @@
+name: Verify OrderIt
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm ci --prefix server
+      - run: npm ci --prefix client
+      - run: npm ci --prefix admin
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run check:server
+      - run: npm run test:all
+      - run: npm run test:browser
+      - run: node server/redis-check.js 6379
+      - run: node server/smtp-check.js
+      - run: node server/evaluate.js --catalog --expanded
+      - run: docker compose -f docker-compose.yml -f compose.worker.yml config --quiet
+      - name: Build and scan runtime images
+        run: |
+          for folder in server client admin; do
+            docker build -t "orderit-$folder:ci" "$folder"
+            docker save -o "$RUNNER_TEMP/scan.tar" "orderit-$folder:ci"
+            docker run --rm -v "$RUNNER_TEMP/scan.tar:/scan.tar:ro" -v orderit-ci-db:/root/.cache/trivy aquasec/trivy:0.69.3 image --input /scan.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          done
+      - name: Verify isolated deployment
+        run: |
+          export JWT_ACCESS_SECRET="$(openssl rand -hex 48)"
+          export JWT_REFRESH_SECRET="$(openssl rand -hex 48)"
+          export COMPOSE_PROJECT_NAME=orderit-ci
+          export COMPOSE_FILE=docker-compose.yml:compose.worker.yml:compose.test.yml
+          trap 'docker compose down --volumes' EXIT
+          docker compose up --build --wait --wait-timeout 180
+          for address in 15501/api/v1/health/ready 15573/ 15574/; do
+            curl --fail --silent --show-error "http://127.0.0.1:$address"
+          done
+  dependency-review:
+    if: github.event_name == 'pull_request' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+  dependencies:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: [server, client, admin]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: ${{ matrix.folder }}

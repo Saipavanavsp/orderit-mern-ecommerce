@@ -30,18 +30,18 @@ const layout = (title, body) => `
   <p style="color:#64748b;font-size:12px;margin-top:32px">This is an automated message from OrderIt.</p>
 </div>`;
 
-export async function sendEmail({ to, subject, html, text }) {
+export async function sendEmail({ to, subject, html, text, messageId }) {
   try {
-    const info = await getTransporter().sendMail({ from: env.smtp.from, to, subject, html, text });
+    const info = await getTransporter().sendMail({ from: env.smtp.from, to, subject, html, text, messageId });
     if (!env.smtp.enabled) {
       outbox.push({ to, subject, text, html, at: new Date() });
       if (outbox.length > 50) outbox.shift();
-      logger.info(`[email:console] To: ${to} | Subject: ${subject}\n${text}`);
+      logger.info('Email recorded in local outbox');
     }
     return info;
-  } catch (err) {
+  } catch {
     // E-mail failures must never break checkout or auth flows.
-    logger.error(`Failed to send e-mail to ${to}: ${err.message}`);
+    logger.error('Email delivery failed');
     return null;
   }
 }
@@ -69,12 +69,13 @@ export function sendPasswordResetEmail(user, resetUrl) {
   });
 }
 
-export function sendOrderConfirmationEmail(user, order) {
+export function sendOrderConfirmationEmail(user, order, eventId) {
   const rows = order.items
     .map((i) => `<tr><td>${i.name}</td><td align="center">${i.quantity}</td><td align="right">${formatINR(i.price * i.quantity)}</td></tr>`)
     .join('');
   return sendEmail({
     to: user.email,
+    messageId: eventId && '<' + eventId + '@orderit.local>',
     subject: `Order ${order.orderNumber} confirmed`,
     text: `Hi ${user.name}, thanks for your order ${order.orderNumber}. Total: ${formatINR(order.totalPrice)}.`,
     html: layout(
@@ -86,9 +87,10 @@ export function sendOrderConfirmationEmail(user, order) {
   });
 }
 
-export function sendOrderStatusEmail(user, order) {
+export function sendOrderStatusEmail(user, order, eventId) {
   return sendEmail({
     to: user.email,
+    messageId: eventId && '<' + eventId + '@orderit.local>',
     subject: `Order ${order.orderNumber} is now ${order.status}`,
     text: `Hi ${user.name}, your order ${order.orderNumber} status changed to "${order.status}".`,
     html: layout(

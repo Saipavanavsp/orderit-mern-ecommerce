@@ -22,10 +22,12 @@ export default function Analytics() {
   const [range, setRange] = useState(1);
   const [exporting, setExporting] = useState('');
   const [days, groupBy] = RANGES[range];
-  const sales = useAsync(() => dashboardApi.sales({ days, groupBy }).then((r) => r.data.series), [days, groupBy]);
+  const sales = useAsync(() => dashboardApi.sales({ days, groupBy }).then((r) => r.data), [days, groupBy]);
   const extra = useAsync(() => Promise.all([dashboardApi.categories(), dashboardApi.topProducts(10), dashboardApi.breakdowns()]).then(([c, t, b]) => ({ categories: c.data.categories, top: t.data.products, ...b.data })), []);
 
-  const series = sales.data || [];
+  const series = sales.data?.series || [];
+  const cohort = sales.data?.outcomes;
+  const activity = sales.data?.activity || {};
   const revenue = series.reduce((s, d) => s + d.revenue, 0);
   const orders = series.reduce((s, d) => s + d.orders, 0);
   const items = series.reduce((s, d) => s + d.items, 0);
@@ -66,6 +68,35 @@ export default function Analytics() {
         <StatCard icon="package" tone="secondary" label="Paid orders" value={orders} sub={orders ? `AOV ${formatPrice(revenue / orders)}` : undefined} />
         <StatCard icon="layers" label="Units sold" value={items} />
       </div>
+      <section className="card mt-5 p-4">
+        <h2 className="font-semibold">Storefront activity</h2>
+        <p className="text-sm text-muted">Successful requests in the selected period. Repeat visits count separately.</p>
+        {!Object.keys(activity).length ? <p>No recorded activity.</p> :
+          <dl className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+            {[
+              ['Product detail reads', (activity.otherViews || 0) + (activity.recommendedViews || 0)],
+              ['From recommendations', activity.recommendedViews], ['Searches', activity.searches],
+              ['Assistant replies', activity.assistant], ['Wishlist additions', activity.wishlistAdds],
+              ['Cart additions', activity.cartAdds], ['Review submissions', activity.ratings],
+              ['Checkout responses', activity.checkoutResponses],
+            ].map(([label, value]) => <div key={label}><dt className="text-sm text-muted">{label}</dt><dd className="font-semibold">{value || 0}</dd></div>)}
+          </dl>}
+      </section>
+      {cohort && <section className="card mt-5 p-4">
+        <h2 className="font-semibold">Orders placed in this period</h2>
+        <p className="text-sm text-muted">{cohort.orders} orders including {cohort.demoOrders} seeded demo orders. Values include shipping and tax.</p>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+          {[
+            ['Captured or collected', formatPrice(cohort.gross)],
+            ['Completed refunds', formatPrice(cohort.refunds)],
+            ['After completed refunds', formatPrice(cohort.net)],
+            ['Awaiting refund', cohort.pendingRefunds],
+            ['Repeat paid buyers', cohort.repeat + ' of ' + cohort.buyers],
+            ['Discounts on all orders', formatPrice(cohort.discounts) + ' across ' + cohort.couponOrders + ' orders'],
+            ['Cleared after risk review', cohort.cleared + ' of ' + cohort.reviewed],
+          ].map(([label, value]) => <div key={label}><dt className="text-sm text-muted">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
+        </dl>
+      </section>}
       <div className="mt-6 space-y-6">
         <ChartCard title={`Revenue · ${RANGES[range][2].toLowerCase()}`} rows={series} columns={[{ label: 'Period', value: (r) => r.date }, { label: 'Revenue', value: (r) => formatPrice(r.revenue) }, { label: 'Orders', value: (r) => r.orders }]}>
           {sales.loading ? <div className="skeleton h-72" /> : <RevenueChart data={series} height={300} />}

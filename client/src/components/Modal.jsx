@@ -1,5 +1,5 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
-import { useEffect } from 'react';
+import { useDialogFocus } from './useDialogFocus.js';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Icon } from './Icon.jsx';
@@ -7,17 +7,7 @@ import { Icon } from './Icon.jsx';
 const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl' };
 
 export function Modal({ open, onClose, title, children, size = 'md' }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, onClose]);
+  const dialog = useDialogFocus(open, onClose);
 
   return createPortal(
     <AnimatePresence>
@@ -31,7 +21,7 @@ export function Modal({ open, onClose, title, children, size = 'md' }) {
           onMouseDown={(e) => e.target === e.currentTarget && onClose()}
         >
           <motion.div
-            role="dialog"
+            ref={dialog} tabIndex={-1} role="dialog"
             aria-modal="true"
             aria-label={title}
             className={`w-full ${SIZES[size]} rounded-t-xl bg-surface p-6 shadow-pop sm:rounded-xl`}

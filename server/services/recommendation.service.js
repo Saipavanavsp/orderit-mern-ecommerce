@@ -1,4 +1,5 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { recentAffinity } from './affinity.js';
 import mongoose from 'mongoose';
 import { Product } from '../models/Product.js';
 import { Order } from '../models/Order.js';
@@ -66,7 +67,20 @@ export async function recommendForUser(userId, { limit = 8 } = {}) {
     mongoose.model('Wishlist').findOne({ user: userId }).select('products').lean(),
   ]);
   const seeds = [...new Set([...orders.flatMap((o) => o.items.map((i) => String(i.product))), ...(wishlist?.products || []).map(String)])].slice(0, 6);
-  if (!seeds.length) return { products: [], basedOn: 0 };
+  const snapshot = await recentAffinity();
+  if (!seeds.length) {
+    if (snapshot?.popular.length) {
+      const trending = await Product.find({ _id: { $in: snapshot.popular }, isActive: true, stock: { $gt: 0 } })
+        .select(CARD_FIELDS).populate([{ path: 'brand', select: 'name slug' }, { path: 'category', select: 'name slug' }]).lean();
+      trending.sort((a,b) => snapshot.popular.indexOf(String(a._id)) - snapshot.popular.indexOf(String(b._id)));
+      if (trending.length) return { basedOn: 0, products: trending.slice(0, limit)
+        .map(p => ({ ...toPublic(p), recommendation: { reasons: ['trending among recent buyers'] } })) };
+    }
+    const popular = await Product.find({ isActive: true, stock: { $gt: 0 } })
+      .sort({ soldCount: -1, rating: -1, _id: 1 }).limit(limit).select(CARD_FIELDS)
+      .populate([{ path: 'brand', select: 'name slug' }, { path: 'category', select: 'name slug' }]).lean();
+    return { products: popular.map(p => ({ ...toPublic(p), recommendation: { reasons: ['popular in stock'] } })), basedOn: 0 };
+  }
   const owned = new Set(seeds);
   const merged = new Map();
   for (const seed of seeds) {
@@ -74,6 +88,22 @@ export async function recommendForUser(userId, { limit = 8 } = {}) {
       if (owned.has(String(p._id))) continue;
       const prev = merged.get(String(p._id));
       if (!prev || prev.recommendation.score < p.recommendation.score) merged.set(String(p._id), p);
+    }
+  }
+  const weights = new Map();
+  for (const { base, candidate, weight } of snapshot?.pairs || []) {
+    if (owned.has(base) && !owned.has(candidate)) weights.set(candidate, Math.max(weights.get(candidate) || 0, weight));
+  }
+  if (weights.size) {
+    const related = await Product.find({ _id: { $in: [...weights.keys()] }, isActive: true, stock: { $gt: 0 } })
+      .select(CARD_FIELDS).populate([{ path: 'brand', select: 'name slug' }, { path: 'category', select: 'name slug' }]).lean();
+    for (const row of related) {
+      const key = String(row._id);
+      const prior = merged.get(key)?.recommendation;
+      merged.set(key, { ...toPublic(row), recommendation: {
+        score: (prior?.score || 0) + 3 * weights.get(key),
+        reasons: ['similar purchase histories', ...(prior?.reasons || [])],
+      } });
     }
   }
   const products = [...merged.values()].sort((a, b) => b.recommendation.score - a.recommendation.score).slice(0, limit);

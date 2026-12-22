@@ -1,5 +1,5 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
-import { del, get, post, put } from './api.js';
+import { api, del, get, post, put } from './api.js';
 
 export const authApi = {
   me: () => get('/auth/me'),
@@ -25,7 +25,7 @@ export const userApi = {
 export const catalogApi = {
   home: () => get('/products/home'),
   products: (params) => get('/products', params),
-  product: (slug) => get(`/products/${slug}`),
+  product: (slug, via) => get(`/products/${slug}`, { via }),
   related: (slug) => get(`/products/${slug}/related`),
   suggestions: (q) => get('/products/suggestions', { q }),
   categories: () => get('/categories'),
@@ -54,6 +54,7 @@ export const orderApi = {
   create: (body) => post('/orders', body),
   mine: (params) => get('/orders/my', params),
   get: (id) => get(`/orders/${id}`),
+  requestReturn: id => put('/orders/' + id + '/return', {}),
   cancel: (id, reason) => put(`/orders/${id}/cancel`, { reason }),
   pay: (id, body) => put(`/orders/${id}/pay`, body),
   paymentConfig: () => get('/payments/config'),
@@ -62,6 +63,29 @@ export const orderApi = {
 };
 
 export const aiApi = {
+  stream: async (messages, productSlug, onProduct) => {
+    let cursor = 0;
+    let result;
+    const consume = text => {
+      if (!text) return;
+      let end;
+      while ((end = text.indexOf('\n', cursor)) !== -1) {
+        const event = JSON.parse(text.slice(cursor, end));
+        cursor = end + 1;
+        if (event.product) onProduct(event.product);
+        if (event.result) result = event.result;
+      }
+    };
+    const response = await api.post('/ai/chat', { messages, productSlug }, {
+      headers: { Accept: 'application/x-ndjson' }, responseType: 'text',
+      onDownloadProgress: ({ event }) => {
+        if (event.target?.status === 200) consume(event.target.responseText);
+      },
+    });
+    consume(response.data);
+    if (!result) throw new Error('Incomplete assistant response');
+    return result;
+  },
   chat: (messages, productSlug) => post('/ai/chat', { messages, productSlug }),
   search: (params) => get('/ai/search', params),
   recommendations: (productId) => get(`/ai/recommendations/${productId}`),

@@ -1,8 +1,8 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { orderApi } from '../services/index.js';
-import { errorMessage } from '../services/api.js';
+import { API_URL, errorMessage } from '../services/api.js';
 import { useAsync, useDocumentTitle } from '../hooks/index.js';
 import { usePayment } from '../hooks/usePayment.jsx';
 import { useToast } from '../context/contexts.js';
@@ -18,9 +18,9 @@ const PAYMENT_STYLES = {
   paid: 'bg-success-50 text-success',
   pending: 'bg-warning-50 text-warning',
   failed: 'bg-danger-50 text-danger',
-  refunded: 'bg-subtle text-muted',
+  refund_pending: 'bg-warning-50 text-warning', refunded: 'bg-subtle text-muted',
 };
-const TABS = ['all', 'processing', 'shipped', 'delivered', 'cancelled'];
+const TABS = ['all', 'processing', 'packed', 'cancellation_requested', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'returned', 'cancelled'];
 
 export function MyOrders() {
   useDocumentTitle('My orders');
@@ -62,7 +62,7 @@ export function MyOrders() {
               <div className="mt-3 flex items-center gap-3">
                 <div className="flex -space-x-2">
                   {o.items.slice(0, 3).map((i) => (
-                    <div key={i.product} className="h-12 w-12 rounded border border-line bg-white p-0.5"><ProductImage src={i.image} alt="" /></div>
+                    <div key={i.product} className="h-12 w-12 rounded border border-line bg-white p-0.5"><ProductImage src={i.image} alt={i.name} /></div>
                   ))}
                 </div>
                 <p className="line-clamp-1 flex-1 text-sm text-muted">{o.items.map((i) => i.name).join(', ')}</p>
@@ -85,6 +85,35 @@ export function OrderDetail() {
   const { pay, paymentModal } = usePayment();
   const [busy, setBusy] = useState(false);
   const { data: order, loading, error, reload, setData } = useAsync(() => orderApi.get(id).then((r) => r.data.order), [id]);
+  const watching = Boolean(order && !busy && (order.paymentStatus === 'refund_pending' ||
+    !['cancelled', 'delivered', 'returned'].includes(order.status)));
+  useEffect(() => {
+    if (!watching) return undefined;
+    let stopped = false;
+    let pending = false;
+    const refresh = async () => {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        const response = await orderApi.get(id);
+        if (!stopped) setData(response.data.order);
+      } catch {
+        // Keep the last confirmed state until the next refresh.
+      } finally {
+        pending = false;
+      }
+    };
+    const stream = window.EventSource ? new EventSource(API_URL + '/orders/' + id + '/events', { withCredentials: true }) : null;
+    if (stream) stream.onmessage = refresh;
+    const timer = setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      stopped = true;
+      stream?.close();
+      document.removeEventListener('visibilitychange', refresh);
+      clearInterval(timer);
+    };
+  }, [id, watching, setData]);
   useDocumentTitle(order ? `Order ${order.orderNumber}` : 'Order');
 
   if (loading) return <div className="container-page py-8"><div className="skeleton h-80 w-full" /></div>;
@@ -107,11 +136,11 @@ export function OrderDetail() {
   };
 
   const cancel = async () => {
-    if (!(await confirm({ title: 'Cancel this order?', message: order.isPaid ? 'Your payment will be refunded to the original method.' : 'This cannot be undone.', confirmLabel: 'Cancel order', cancelLabel: 'Keep order', danger: true }))) return;
+    if (!(await confirm({ title: 'Cancel this order?', message: order.isPaid ? 'Cancellation will request a test refund.' : 'This cannot be undone.', confirmLabel: 'Cancel order', cancelLabel: 'Keep order', danger: true }))) return;
     setBusy(true);
     try {
       setData((await orderApi.cancel(order._id, 'Cancelled by customer')).data.order);
-      toast.success('Order cancelled');
+      toast.success(order.status === 'packed' ? 'Cancellation requested' : 'Order cancelled');
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -126,10 +155,21 @@ export function OrderDetail() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-fg">Order #{order.orderNumber}</h1>
+          <p aria-live="polite" className="text-sm text-muted">
+            Merchant update &middot; {order.status.replaceAll('_', ' ')}
+            {awaitingPayment && order.expiresAt && ' \u00b7 Stock held until ' + new Date(order.expiresAt).toLocaleString()}
+          </p>
           <p className="text-sm text-muted">Placed on {formatDate(order.createdAt, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
         </div>
         <div className="flex gap-2">
           {awaitingPayment && <Button loading={busy} onClick={payNow}><Icon name="card" className="h-4 w-4" /> Pay {formatAmount(order.totalPrice)}</Button>}
+          {order.canReturn && <Button loading={busy} onClick={async () => {
+            if (!await confirm({ title: 'Request a return?', message: 'The store will review this request.', confirmLabel: 'Request return' })) return;
+            setBusy(true);
+            try { setData((await orderApi.requestReturn(order._id)).data.order); }
+            catch (err) { toast.error(errorMessage(err)); }
+            finally { setBusy(false); }
+          }}>Request return</Button>}
           {order.isCancellable && <button type="button" className="btn-outline text-danger" disabled={busy} onClick={cancel}>Cancel order</button>}
         </div>
       </div>
@@ -142,7 +182,7 @@ export function OrderDetail() {
           <ul className="divide-y divide-line">
             {order.items.map((i) => (
               <li key={i.product} className="flex items-center gap-4 py-3">
-                <Link to={`/product/${i.slug}`} className="h-16 w-16 shrink-0 bg-white p-1"><ProductImage src={i.image} alt="" /></Link>
+                <Link to={`/product/${i.slug}`} aria-label={i.name} className="h-16 w-16 shrink-0 bg-white p-1"><ProductImage src={i.image} alt="" /></Link>
                 <div className="flex-1">
                   <Link to={`/product/${i.slug}`} className="line-clamp-2 text-sm text-fg hover:text-primary">{i.name}</Link>
                   <p className="text-xs text-muted">Qty {i.quantity} × {formatAmount(i.price)}</p>

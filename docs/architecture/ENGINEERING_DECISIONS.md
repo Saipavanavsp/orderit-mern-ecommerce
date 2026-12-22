@@ -1,0 +1,2 @@
+# Engineering decisions
+One API and shared Mongoose models keep the transactional boundary inside a single database. The expiry worker can run independently because the deadline persists in MongoDB. SSE supports one-way order changes with ordinary HTTP credentials. A periodic detail read covers missed messages. Redis pub/sub provides optional cross-process push. Bounded concept vectors fit the small catalog but repeat work per query. Measure before adopting an external vector index.

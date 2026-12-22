@@ -114,7 +114,7 @@ export default function Cart() {
         <ul className="space-y-3">
           {cart.items.map((item) => (
             <li key={item._id} className={`card flex gap-4 p-4 ${!item.available ? 'opacity-70' : ''}`}>
-              <Link to={`/product/${item.product.slug}`} className="h-24 w-24 shrink-0 bg-white p-1 sm:h-28 sm:w-28">
+              <Link to={`/product/${item.product.slug}`} aria-label={item.product.name} className="h-24 w-24 shrink-0 bg-white p-1 sm:h-28 sm:w-28">
                 <ProductImage src={item.product.image} alt={item.product.name} />
               </Link>
               <div className="flex min-w-0 flex-1 flex-col">

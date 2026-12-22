@@ -1,4 +1,6 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { commerce, transactional } from './commerce.js';
+import { publishOrderChange } from './orderEvents.js';
 import crypto from 'node:crypto';
 import { Order } from '../models/Order.js';
 import { User } from '../models/User.js';
@@ -9,16 +11,21 @@ import { escapeRegex, formatINR } from '../utils/format.js';
 import { buildCartView } from './cart.service.js';
 import { computeTotals } from './pricing.service.js';
 import { redeemCoupon, releaseCoupon, validateCoupon } from './coupon.service.js';
-import { assertAvailable, releaseStock, reserveStock } from './inventory.service.js';
-import { sendOrderConfirmationEmail, sendOrderStatusEmail } from './email.service.js';
+import { assertAvailable, commitStock, releaseStock, reserveStock } from './inventory.service.js';
+import { enqueueMail } from './delivery.js';
 import { notify } from './notification.service.js';
 
-// Allowed admin transitions. delivered and cancelled are final.
+// Direct shipment and delivery remain available to existing clients.
 export const TRANSITIONS = {
   pending: ['processing', 'cancelled'],
-  processing: ['shipped', 'cancelled'],
-  shipped: ['delivered'],
+  processing: ['packed', 'shipped', 'cancelled'],
+  packed: ['shipped', 'cancelled'],
+  cancellation_requested: ['cancelled', 'packed'],
+  shipped: ['out_for_delivery', 'delivered'],
+  out_for_delivery: ['delivered'],
   delivered: [],
+  return_requested: ['returned', 'delivered'],
+  returned: [],
   cancelled: [],
 };
 
@@ -38,17 +45,34 @@ function resolveAddress(user, { addressId, shippingAddress }) {
   return shippingAddress;
 }
 
-export async function createOrder(userId, input) {
+export function createOrder(userId, input) {
+  let attempts = 0;
+  return commerce(() => checkout(userId, input, attempts++ > 0));
+}
+
+async function checkout(userId, input, retry) {
+  const checkoutDigest = input.checkoutKey && crypto.createHash('sha256').update(JSON.stringify(input)).digest('hex');
+  if (input.checkoutKey) {
+    const prior = await Order.findOne({ user: userId, checkoutKey: input.checkoutKey }).select('+checkoutDigest');
+    if (prior) {
+      if (prior.checkoutDigest && prior.checkoutDigest !== checkoutDigest) {
+        throw new ApiError(409, 'This checkout key was used with different order details');
+      }
+      return Order.findById(prior._id);
+    }
+  }
   const user = await User.findById(userId);
   const cart = await Cart.findOne({ user: userId });
   if (!cart || !cart.items.length) throw ApiError.badRequest('Your cart is empty');
   const view = await buildCartView(cart, userId);
   if (view.hasUnavailableItems) {
+    if (retry) throw new ApiError(409, 'Cart availability changed during checkout');
     throw ApiError.badRequest('Some items in your cart are unavailable. Please review your cart.');
   }
 
   const items = view.items.map((i) => ({
     product: i.product._id,
+    sku: i.product.sku,
     name: i.product.name,
     slug: i.product.slug,
     image: i.product.image,
@@ -61,7 +85,7 @@ export async function createOrder(userId, input) {
   let discount = 0;
   let couponCode = '';
   if (cart.couponCode) {
-    const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
+    const subtotal = computeTotals(items).subtotal;
     ({ discount } = await validateCoupon(cart.couponCode, userId, subtotal)); // re-validated server side
     couponCode = cart.couponCode;
   }
@@ -74,12 +98,13 @@ export async function createOrder(userId, input) {
   }
 
   const isCod = input.paymentMethod === 'cod';
-  if (isCod) await reserveStock(items); // COD orders are confirmed immediately
+  const risk = await assessRisk(userId, totals.total);
+  await reserveStock(items, !isCod);
   if (couponCode) {
     try {
       await redeemCoupon(couponCode, userId);
     } catch (err) {
-      if (isCod) await releaseStock(items);
+      if (!transactional()) await releaseStock(items, !isCod);
       throw err;
     }
   }
@@ -88,6 +113,7 @@ export async function createOrder(userId, input) {
   for (let attempt = 0; attempt < 3 && !order; attempt += 1) {
     try {
       order = await Order.create({
+        risk,
         orderNumber: generateOrderNumber(),
         user: userId,
         items,
@@ -104,12 +130,16 @@ export async function createOrder(userId, input) {
           { status: 'pending', note: 'Order placed' },
           ...(isCod ? [{ status: 'processing', note: 'Cash on delivery order confirmed' }] : []),
         ],
-        inventoryReserved: isCod,
+        inventoryReserved: true,
+        checkoutKey: input.checkoutKey,
+        checkoutDigest,
+        expiresAt: isCod ? undefined : new Date(Date.now() + 60000 * (Number(process.env.RESERVATION_MINUTES) > 0 ? Number(process.env.RESERVATION_MINUTES) : 15)),
         paymentResult: { provider: isCod ? 'cod' : '' },
       });
     } catch (err) {
+      if (transactional()) throw err;
       if (err?.code !== 11000 || attempt === 2) {
-        if (isCod) await releaseStock(items);
+        await releaseStock(items, !isCod);
         if (couponCode) await releaseCoupon(couponCode, userId);
         throw err;
       }
@@ -122,9 +152,9 @@ export async function createOrder(userId, input) {
 
   if (isCod) {
     await Payment.create({ order: order._id, user: userId, provider: 'cod', amount: order.totalPrice, status: 'created' });
-    sendOrderConfirmationEmail(user, order);
+    await enqueueMail(order, 'confirmation');
   }
-  notify(userId, {
+  await notify(userId, {
     type: 'order',
     title: `Order ${order.orderNumber} placed`,
     message: isCod
@@ -132,27 +162,41 @@ export async function createOrder(userId, input) {
       : `Complete the payment of ${formatINR(order.totalPrice)} to confirm your order.`,
     link: `/orders/${order._id}`,
   });
-  return order;
+  return Order.findById(order._id);
+}
+
+async function assessRisk(user, total) {
+  const recent = { user, createdAt: { $gte: new Date(Date.now() - 600000) } };
+  const reasons = [];
+  let score = 0;
+  if (total >= (Number(process.env.REVIEW_AMOUNT_INR) || 100000)) {
+    score += 40;
+    reasons.push('Large order value');
+  }
+  if (await Order.countDocuments(recent) >= 3) {
+    score += 35;
+    reasons.push('Fourth or later order in ten minutes');
+  }
+  if (await Payment.countDocuments({ ...recent, status: 'failed', failureReason: { $ne: '' } }) >= 3) {
+    score += 25;
+    reasons.push('Three or more payment failures in ten minutes');
+  }
+  return { score, reasons, level: score >= 60 ? 'high' : score ? 'medium' : 'low',
+    decision: score ? 'open' : 'unflagged' };
+}
+
+export async function reviewRisk(id, decision, reviewer) {
+  if (!['cleared', 'flagged'].includes(decision)) throw ApiError.badRequest('Invalid decision');
+  const result = await Order.updateOne({ _id: id, 'risk.decision': 'open' },
+    { $set: { 'risk.decision': decision, 'risk.reviewer': reviewer, 'risk.reviewedAt': new Date() } });
+  if (!result.modifiedCount) throw new ApiError(409, 'No open review');
 }
 
 /** Called after a verified online payment. */
 export async function markOrderPaid(order, { provider, providerOrderId, paymentId }) {
-  const user = await User.findById(order.user);
-  try {
-    await reserveStock(order.items);
-  } catch (err) {
-    // Payment captured but stock vanished: cancel and refund (simulated) instead of overselling.
-    order.status = 'cancelled';
-    order.cancelledAt = new Date();
-    order.cancelReason = 'Item went out of stock before payment completed';
-    order.paymentStatus = 'refunded';
-    order.isPaid = false;
-    order.statusHistory.push({ status: 'cancelled', note: `${err.message}. Payment will be refunded.` });
-    await order.save();
-    if (order.couponCode) await releaseCoupon(order.couponCode, order.user);
-    notify(order.user, { type: 'payment', title: 'Order cancelled', message: `${err.message}. Your payment will be refunded.`, link: `/orders/${order._id}` });
-    throw err;
-  }
+  if (!order.inventoryReserved) await reserveStock(order.items);
+  if (order.expiresAt) await commitStock(order.items);
+  order.expiresAt = undefined;
   order.isPaid = true;
   order.paidAt = new Date();
   order.paymentStatus = 'paid';
@@ -161,8 +205,9 @@ export async function markOrderPaid(order, { provider, providerOrderId, paymentI
   order.statusHistory.push({ status: 'processing', note: `Payment received via ${provider}` });
   order.paymentResult = { provider, providerOrderId, paymentId };
   await order.save();
-  sendOrderConfirmationEmail(user, order);
-  notify(order.user, {
+  publishOrderChange(order);
+  await enqueueMail(order, 'confirmation');
+  await notify(order.user, {
     type: 'payment',
     title: 'Payment successful',
     message: `We received ${formatINR(order.totalPrice)} for order ${order.orderNumber}.`,
@@ -172,32 +217,54 @@ export async function markOrderPaid(order, { provider, providerOrderId, paymentI
 }
 
 async function applyCancellation(order, { reason, by }) {
+  const held = Boolean(order.expiresAt);
+  order.expiresAt = undefined;
   if (order.inventoryReserved) {
-    await releaseStock(order.items);
+    await releaseStock(order.items, held);
     order.inventoryReserved = false;
   }
   if (order.couponCode) await releaseCoupon(order.couponCode, order.user);
-  if (order.isPaid) order.paymentStatus = 'refunded';
+  if (order.isPaid) order.paymentStatus = order.paymentResult?.provider === 'razorpay' ? 'refund_pending' : 'refunded';
   else if (order.paymentStatus === 'pending') order.paymentStatus = 'failed';
   order.status = 'cancelled';
   order.cancelledAt = new Date();
   order.cancelReason = reason || '';
   order.statusHistory.push({ status: 'cancelled', note: reason || 'Order cancelled', by });
-  await Payment.updateMany(
-    { order: order._id, status: { $in: ['created', 'paid'] } },
-    { status: order.isPaid ? 'refunded' : 'failed' },
-  );
+  await Payment.transitionMany({ order: order._id, status: 'created' }, 'failed');
+  if (order.isPaid) {
+    await Payment.transitionMany({ order: order._id, status: 'paid' }, order.paymentStatus);
+  }
 }
 
-export async function cancelMyOrder(userId, orderId, reason) {
+export const cancelMyOrder = (...args) => commerce(() => cancelMyOrderInternal(...args));
+async function cancelMyOrderInternal(userId, orderId, reason) {
   const order = await Order.findOne({ _id: orderId, user: userId });
   if (!order) throw ApiError.notFound('Order not found');
   if (!order.isCancellable) throw ApiError.badRequest(`Orders that are ${order.status} cannot be cancelled`);
+  if (order.status === 'packed') {
+    order.status = 'cancellation_requested';
+    order.statusHistory.push({ status: order.status, by: userId, note: reason || 'Cancellation requested' });
+    await order.save();
+    publishOrderChange(order);
+    return order;
+  }
   await applyCancellation(order, { reason: reason || 'Cancelled by customer', by: userId });
   await order.save();
-  notify(userId, { type: 'order', title: 'Order cancelled', message: `Order ${order.orderNumber} was cancelled.`, link: `/orders/${order._id}` });
+  publishOrderChange(order);
+  await notify(userId, { type: 'order', title: 'Order cancelled', message: `Order ${order.orderNumber} was cancelled.`, link: `/orders/${order._id}` });
   return order;
 }
+
+export const requestReturn = (user, id) => commerce(async () => {
+  const order = await Order.findOne({ _id: id, user });
+  if (!order) throw ApiError.notFound('Order not found');
+  if (!order.canReturn) throw ApiError.badRequest('Return unavailable');
+  order.status = 'return_requested';
+  order.statusHistory.push({ status: order.status, by: user, note: 'Return requested by customer' });
+  await order.save();
+  publishOrderChange(order);
+  return order;
+});
 
 export async function listMyOrders(userId, { page, limit, status }) {
   const filter = { user: userId };
@@ -212,15 +279,30 @@ export async function listMyOrders(userId, { page, limit, status }) {
 export async function getOrder(orderId, { userId, isAdmin }) {
   const filter = { _id: orderId };
   if (!isAdmin) filter.user = userId;
-  const order = await Order.findOne(filter).populate({ path: 'user', select: 'name email phone' });
+  const order = await Order.findOne(filter).select(isAdmin ? '+risk' : '-risk').populate({ path: 'user', select: 'name email phone' });
   if (!order) throw ApiError.notFound('Order not found');
   return order;
 }
 
+export async function expireReservations(now = new Date()) {
+  const filter = { status: 'pending', expiresAt: { $lte: now }, isPaid: false };
+  const due = await Order.find(filter).sort({ expiresAt: 1 }).limit(100).select('_id');
+  for (const row of due) {
+    await commerce(async () => {
+      const order = await Order.findOne({ ...filter, _id: row._id });
+      if (!order) return;
+      await applyCancellation(order, { reason: 'Payment window expired' });
+      await order.save();
+      publishOrderChange(order);
+    });
+  }
+}
+
 // ---------- Admin ----------
-export async function adminListOrders({ page, limit, status, paymentStatus, paymentMethod, search, from, to }) {
+export async function adminListOrders({ review, page, limit, status, paymentStatus, paymentMethod, search, from, to }) {
   const filter = {};
   if (status && status !== 'all') filter.status = status;
+  if (review === 'open') filter['risk.decision'] = 'open';
   if (paymentStatus && paymentStatus !== 'all') filter.paymentStatus = paymentStatus;
   if (paymentMethod) filter.paymentMethod = paymentMethod;
   if (from || to) {
@@ -234,7 +316,7 @@ export async function adminListOrders({ page, limit, status, paymentStatus, paym
     filter.$or = [{ orderNumber: re }, { user: { $in: users.map((u) => u._id) } }];
   }
   const [items, total, statusCounts] = await Promise.all([
-    Order.find(filter)
+    Order.find(filter).select('+risk')
       .populate({ path: 'user', select: 'name email' })
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
@@ -246,7 +328,8 @@ export async function adminListOrders({ page, limit, status, paymentStatus, paym
   return { items, total, statusCounts: Object.fromEntries(statusCounts.map((s) => [s._id, s.count])) };
 }
 
-export async function adminUpdateStatus(orderId, { status, note, trackingNumber }, adminId) {
+export const adminUpdateStatus = (...args) => commerce(() => adminUpdateStatusInternal(...args));
+async function adminUpdateStatusInternal(orderId, { status, note, trackingNumber }, adminId) {
   const order = await Order.findById(orderId);
   if (!order) throw ApiError.notFound('Order not found');
   if (!TRANSITIONS[order.status].includes(status)) {
@@ -259,24 +342,33 @@ export async function adminUpdateStatus(orderId, { status, note, trackingNumber 
   if (status === 'cancelled') {
     await applyCancellation(order, { reason: note || 'Cancelled by store', by: adminId });
   } else {
+    const previous = order.status;
     order.status = status;
     order.statusHistory.push({ status, note: note || '', by: adminId });
     if (trackingNumber) order.trackingNumber = trackingNumber;
-    if (status === 'delivered') {
+    if (status === 'returned') {
+      if (order.inventoryReserved) await releaseStock(order.items);
+      order.inventoryReserved = false;
+      if (order.isPaid) {
+        order.paymentStatus = order.paymentResult?.provider === 'razorpay' ? 'refund_pending' : 'refunded';
+        await Payment.transitionMany({ order: order._id, status: 'paid' }, order.paymentStatus);
+      }
+    }
+    if (status === 'delivered' && previous !== 'return_requested') {
       order.deliveredAt = new Date();
       if (order.paymentMethod === 'cod' && !order.isPaid) {
         order.isPaid = true;
         order.paidAt = new Date();
         order.paymentStatus = 'paid';
-        await Payment.updateMany({ order: order._id, provider: 'cod' }, { status: 'paid' });
+        await Payment.transitionMany({ order: order._id, provider: 'cod' }, 'paid');
       }
     }
   }
   await order.save();
+  publishOrderChange(order);
 
-  const user = await User.findById(order.user);
-  if (user) sendOrderStatusEmail(user, order);
-  notify(order.user, {
+  await enqueueMail(order, 'status');
+  await notify(order.user, {
     type: 'order',
     title: `Order ${order.status}`,
     message: `Your order ${order.orderNumber} is now ${order.status}.`,

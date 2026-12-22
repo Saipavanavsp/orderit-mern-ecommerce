@@ -16,7 +16,7 @@ function StockEditor({ product, onSaved }) {
     if (!/^\d+$/.test(value)) return toast.error('Stock must be a whole number');
     setBusy(true);
     try {
-      const res = await productApi.setStock(product._id, Number(value));
+      const res = await productApi.setStock(product._id, Number(value), product.stock);
       toast.success(`Stock for ${product.name.slice(0, 30)} set to ${res.data.product.stock}`);
       onSaved();
     } catch (err) {
@@ -43,7 +43,7 @@ export default function Inventory() {
 
   return (
     <>
-      <PageHeader title="Inventory" subtitle="Products at or below the low-stock threshold. Paid and COD orders reduce stock automatically; cancellations restore it." />
+      <PageHeader title="Inventory" subtitle="Products at or below the low-stock threshold. Checkout holds reduce available stock. Cancellation or expiry releases the hold." />
       <div className="mb-4 grid gap-4 sm:grid-cols-3">
         <StatCard icon="alert" tone="danger" label="Out of stock" value={out} />
         <StatCard icon="layers" tone="warning" label={`Low stock (1-${threshold})`} value={products.length - out} />
@@ -58,7 +58,7 @@ export default function Inventory() {
         <div className="card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="table">
-              <thead><tr><th>Product</th><th>SKU</th><th>Status</th><th>Current stock</th><th>Update stock</th></tr></thead>
+              <thead><tr><th>Product</th><th>SKU</th><th>Status</th><th>Available and held</th><th>Update stock</th></tr></thead>
               <tbody>
                 {loading && <tr><td colSpan={5}><div className="skeleton h-6" /></td></tr>}
                 {products.map((p) => (
@@ -66,7 +66,8 @@ export default function Inventory() {
                     <td><div className="flex items-center gap-3"><Thumb src={p.images?.[0]?.url} /><Link className="line-clamp-2 max-w-sm hover:text-primary" to={`/products/${p._id}`}>{p.name}</Link></div></td>
                     <td className="text-muted">{p.sku || '–'}</td>
                     <td className="text-muted">{p.isActive ? 'Active' : 'Inactive'}</td>
-                    <td><span className={`rounded px-2 py-0.5 text-xs font-semibold ${p.stock === 0 ? 'bg-danger-50 text-danger' : 'bg-warning-50 text-warning'}`}>{p.stock === 0 ? 'Out of stock' : `${p.stock} left`}</span></td>
+                    <td><span className={`rounded px-2 py-0.5 text-xs font-semibold ${p.stock === 0 ? 'bg-danger-50 text-danger' : 'bg-warning-50 text-warning'}`}>{p.stock === 0 ? 'Out of stock' : `${p.stock} left`}</span><p className="mt-1 text-xs">{p.reservedCount || 0} held</p>
+                      {p.inventoryAlert?.startsWith('Expected') && <strong className="text-danger">{p.inventoryAlert}</strong>}</td>
                     <td><StockEditor product={p} onSaved={reload} /></td>
                   </tr>
                 ))}

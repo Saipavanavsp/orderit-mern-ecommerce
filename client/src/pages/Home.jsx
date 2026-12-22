@@ -1,4 +1,6 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { useState } from 'react';
+import { changePreference, personalization, recent } from '../utils/recent.js';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
@@ -53,8 +55,32 @@ function Hero({ product }) {
 
 function ForYou() {
   const user = useSelector((s) => s.auth.user);
-  const { data } = useAsync(() => (user ? aiApi.forMe().then((r) => r.data.products) : Promise.resolve([])), [user?._id]);
-  return <ProductRail title="Recommended for you" products={data} />;
+  const [enabled, setEnabled] = useState(personalization);
+  const [blocked, setBlocked] = useState(false);
+  const { data } = useAsync(async () => {
+    if (!enabled) return null;
+    const slugs = recent();
+    const [viewed, picks] = await Promise.all([
+      Promise.all(slugs.map(slug => catalogApi.product(slug).then(r => r.data.product).catch(() => null))),
+      user ? aiApi.forMe().then(r => r.data.products) :
+        slugs.length ? catalogApi.related(slugs[0]).then(r => r.data.products).catch(() => []) : [],
+    ]);
+    return { viewed: viewed.filter(Boolean), picks: picks.filter(p => !slugs.includes(p.slug)), owner: user?._id };
+  }, [enabled, user?._id]);
+  return <>
+    <label className="my-4 flex items-center gap-2 text-sm text-muted">
+      <input type="checkbox" checked={enabled} onChange={e => {
+        const on = e.target.checked;
+        if (changePreference(on)) setEnabled(on);
+        else setBlocked(true);
+      }} /> Personalize this homepage and remember recent items in this tab
+    </label>
+    {blocked && <p role="alert">Browser storage is unavailable.</p>}
+    {enabled && data && data.owner === user?._id && <>
+      <ProductRail title="Recently viewed" products={data.viewed} />
+      <ProductRail title={user ? 'Recommended for you' : 'Similar to your last view'} products={data.picks} />
+    </>}
+  </>;
 }
 
 export default function Home() {

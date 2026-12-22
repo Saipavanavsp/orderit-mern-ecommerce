@@ -1,5 +1,12 @@
 # Deployment Guide
 
+## 2.0 preview
+
+For the tested local path see [operations](OPERATIONS_RUNBOOK.md). Use a replica-set MongoDB connection for transactional checkout. Configure exact browser origins and separate JWT secrets. Keep both Razorpay fields empty for simulation. Test gateway callbacks require RAZORPAY_WEBHOOK_SECRET and the public HTTPS path /api/v1/payments/webhook. Keep METRICS_TOKEN on the backend. Configure Redis privately with REDIS_URL. Run the optional worker from server with npm run worker against the same database and Redis instance. Health checks can use /api/v1/health/ready. Preserve streaming responses for order events and disable proxy buffering. Verify expiry, cookies and payment retries in staging before any cutover.
+
+The original hosting notes below describe options. Service plans and remote deployments have not been verified for this preview.
+
+
 **Author:** Sai Pavan ([github.com/Saipavanavsp](https://github.com/Saipavanavsp))
 
 OrderIt is three deployables: the **API** (`server/`), the **customer storefront** (`client/`) and the **admin dashboard** (`admin/`), plus a **MongoDB** database. All URLs, ports and secrets come from environment variables; nothing is hard-coded.
@@ -8,21 +15,13 @@ Recommended free/low-cost stack: **MongoDB Atlas** (database) + **Render** or **
 
 ---
 
-## 1. MongoDB Atlas
+## 1. Database and deployment profiles
 
-1. Create a free M0 cluster at <https://cloud.mongodb.com>.
-2. **Database Access** → add a user with a strong password (role: *Read and write to any database*).
-3. **Network Access** → add the egress IPs of your API host (Render/Railway publish them), or `0.0.0.0/0` for a short demo only.
-4. **Connect → Drivers** → copy the URI and add the database name:
-   `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/shopverse?retryWrites=true&w=majority`
-5. Seed it once from your machine (PowerShell):
+Use a separate MongoDB replica set database per environment. Grant readWrite only on that database and allow only backend egress addresses over TLS. Set MONGO_URI in the server secret manager. Never run the destructive seed command on existing data. For a local demo, point MONGO_URI at a new disposable empty database, set NODE_ENV=development and run npm run seed from the repository root. Keep fixture users off public installations.
 
-   ```powershell
-   # temporarily point the seeder at Atlas
-   $env:MONGO_URI = "mongodb+srv://<user>:<password>@<cluster>.mongodb.net/shopverse"
-   npm run seed
-   Remove-Item Env:MONGO_URI
-   ```
+- Lightweight demo uses two static builds and one API with the local payment simulator, rule-based assistant, in-process search, MongoDB deadlines and no Redis. Clearly label simulated payments. Confirm the host supports persistent connections and background timers before relying on them.
+- Full local setup uses the Compose overlays in OPERATIONS_RUNBOOK.md.
+- Full hosting adds private Redis with TLS, a no-eviction policy and a dedicated database. Configure REDIS_URL on both API and worker. Deploy server with npm ci --omit=dev and node worker.js as a separate persistent process using the same MongoDB, SMTP and test gateway settings. The catalog vector index runs inside each API process. No hosted vector database is required for this catalog size. Keep METRICS_TOKEN private. Verify hosting quotas and costs before provisioning.
 
 ## 2. API on Render (or Railway)
 
@@ -31,10 +30,10 @@ Recommended free/low-cost stack: **MongoDB Atlas** (database) + **Render** or **
 | Setting | Value |
 |---|---|
 | Root directory | `server` |
-| Runtime | Node 20 |
+| Runtime | Node 24 |
 | Build command | `npm ci --omit=dev` |
-| Start command | `npm start` |
-| Health check path | `/api/v1/health` |
+| Start command | `node server.js` |
+| Health check path | `/api/v1/health/ready` |
 
 Environment variables (Render → Environment):
 
@@ -57,7 +56,7 @@ Environment variables (Render → Environment):
 | `IMAGE_SOURCE` | `licensed` before public launch (see docs/DATASETS.md) |
 | `LOG_FORMAT` | `combined` |
 
-**Railway:** New project → *Deploy from repo* → set *Root directory* `server`, start command `npm start`, add the same variables. Railway sets `PORT` automatically.
+**Railway:** New project → *Deploy from repo* → set *Root directory* `server`, start command `node server.js`, add the same variables. Railway sets `PORT` automatically.
 
 > The API sets `trust proxy` in production so rate limiting and secure cookies work behind the platform's proxy.
 
@@ -90,7 +89,7 @@ Single-page-app routing is already configured, so deep links such as `/product/<
 ```powershell
 Copy-Item .env.example .env      # edit secrets first
 docker compose up --build -d
-docker compose exec api node seed/seedData.js
+docker compose ps
 ```
 
 Services: `mongo` (27017), `api` (5001), `client` (5173 → nginx), `admin` (5174 → nginx). Put a TLS-terminating reverse proxy (Caddy, Nginx, Traefik) in front for real deployments.
@@ -105,7 +104,34 @@ Services: `mongo` (27017), `api` (5001), `client` (5173 → nginx), `admin` (517
 - [ ] Admin password changed from the documented demo password (`admin@shopverse.com`).
 - [ ] Cloudinary configured (uploads survive restarts).
 - [ ] `IMAGE_SOURCE=licensed` with approved images, or dataset images removed, before **public** launch.
-- [ ] Razorpay live keys only after KYC; webhook/signature secret stored as an environment variable.
+- [ ] Only Razorpay test credentials or simulation. Keep RAZORPAY_WEBHOOK_SECRET on the server.
 - [ ] SMTP configured so order and password-reset e-mails are delivered.
-- [ ] Health check `/api/v1/health` returns `"database": "connected"`.
+- [ ] Health check `/api/v1/health/ready` returns `"database": "connected"`.
 - [ ] Demo seed data replaced or clearly labelled.
+
+## 7. Staging acceptance and rollback
+
+1. Record the currently deployed commit and image digests. Preserve the current configuration in the host secret manager. Run the Verify OrderIt workflow against the candidate revision. Require successful tests and image scans before rollout.
+2. Quiesce writes and workers for a consistent backup or use a coordinated managed snapshot. For a self-managed isolated database, use MongoDB Database Tools with a protected configuration file containing the database URI. Run mongodump --config=backup.yml --archive=orderit.archive --gzip on a secure host. Encrypt and restrict the archive. Resume writes after the snapshot. Test recovery using mongorestore --config=restore.yml --archive=orderit.archive --gzip --nsFrom="orderit.*" --nsTo="orderit_restore.*" against an empty isolated target. Replace orderit with the source database name. Keep workers and outbound delivery disabled during restore testing. Compare counts, indexes, order totals, payment states and stock reservations.
+3. Deploy API first, verify GET /api/v1/health/ready and check exact allowed origins. Start a single worker revision, verify six schedules in admin, then release both frontends. Check registration, cart, checkout, cancellation and order tracking with staging fixtures. For test gateway verification, subscribe the staging webhook to capture and refund events and verify repeated deliveries produce one state change.
+4. On failure, pause traffic and workers, revert both static releases and the backend to recorded images and configuration. Check scheduler compatibility before starting the previous worker. Confirm readiness and repeat a smoke checkout. Reconcile pending gateway and delivery records before reopening. Restore data only after separately approving recovery and accounting for writes since backup.
+
+## 8. Verified local recovery exercise
+
+Run from the repository root in a new PowerShell process with two trusted local API images, mongo:7 and redis:7-alpine already installed. Substitute your candidate and previous image tags.
+
+~~~powershell
+powershell.exe -NoProfile -File scripts/rehearse.ps1 -Candidate orderit-local-acceptance:server -Previous orderit-local-acceptance:api
+~~~
+
+The drill used candidate 485da7390058 and previous image 59bf34cbfbec. It started the API and worker on isolated volumes, wrote one synthetic record, stopped writers, dumped the database and restored into a different namespace. The restored stock value was seven. The previous API image started with the original record intact. Both readiness requests returned 200. The unique project and its volumes were removed. This exercise excludes hosted infrastructure, worker downgrade, active payments and frontend rollback.
+
+## Updated six-service rehearsal
+
+Run docker build -t orderit-local-acceptance:payment-history server first and use the following command with the previously built server tag available locally.
+
+~~~powershell
+powershell.exe -NoProfile -File scripts/rehearse.ps1 -Candidate orderit-local-acceptance:payment-history -Previous orderit-local-acceptance:server
+~~~
+
+This version of scripts/rehearse.ps1 builds both frontends and validates HTTP 200 and the SPA root element on 15573 and 15574 before stopping writers. Both frontend checks, the two readiness checks, namespace restore and API rollback passed. The script removed its isolated volumes. The three application images had zero fixable high or critical findings under the documented cached Trivy scan. Do not use the example tags unless they identify your trusted local builds.

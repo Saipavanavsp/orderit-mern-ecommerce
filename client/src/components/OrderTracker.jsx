@@ -12,11 +12,14 @@ export function OrderTracker({ order }) {
       <div className="rounded-lg border border-danger/30 bg-danger-50 p-4 text-sm text-danger">
         <p className="font-semibold">Order cancelled {ev && `on ${formatDateTime(ev.at)}`}</p>
         {order.cancelReason && <p className="mt-1">Reason: {order.cancelReason}</p>}
-        {order.paymentStatus === 'refunded' && <p className="mt-1">Your payment will be refunded to the original method in 5-7 business days.</p>}
+        {order.paymentStatus === 'refund_pending' && <p className="mt-1">Test refund awaiting provider confirmation.</p>}
+        {order.paymentStatus === 'refunded' && <p className="mt-1">Test refund recorded.</p>}
       </div>
     );
   }
-  const current = STEPS.indexOf(order.status);
+  const milestone = { packed: 'processing', cancellation_requested: 'processing', out_for_delivery: 'shipped',
+    return_requested: 'delivered', returned: 'delivered' };
+  const current = STEPS.indexOf(milestone[order.status] || order.status);
   const at = (s) => order.statusHistory.find((h) => h.status === s)?.at;
   return (
     <ol className="grid grid-cols-4 gap-2" aria-label="Order progress">
