@@ -9,6 +9,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .mongo-data/
+.catalog-staging/
 .vercel/
 server/uploads/*
 !server/uploads/.gitkeep

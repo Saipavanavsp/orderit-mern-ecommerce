@@ -12,7 +12,7 @@ import { escapeRegex } from '../utils/format.js';
 import { listCategories } from './category.service.js';
 
 const LIST_FIELDS =
-  'name slug brand category subCategory price mrp discountPercent stock images rating numReviews tags isFeatured soldCount createdAt';
+  'name slug brand category subCategory commerceMode price mrp discountPercent stock images rating numReviews tags isFeatured soldCount createdAt';
 const POPULATE = [
   { path: 'brand', select: 'name slug' },
   { path: 'category', select: 'name slug' },
@@ -85,6 +85,18 @@ async function regexSearchClause(search) {
   };
 }
 
+// Fetch galleries and populated references only for the requested ranked page.
+export async function hydrateRankedPage(page) {
+  if (!page.length) return [];
+  const records = await Product.find({ _id: { $in: page.map(p => p._id) }, isActive: true })
+    .select(LIST_FIELDS).populate(POPULATE).lean();
+  const byId = new Map(records.map(record => [String(record._id), toPublic(record)]));
+  return page.flatMap(hit => {
+    const product = byId.get(String(hit._id));
+    return product ? [{ ...product, matchReasons: hit.matchReasons }] : [];
+  });
+}
+
 async function facetsFor(filter) {
   const base = { ...filter };
   delete base.brand;
@@ -125,8 +137,11 @@ export async function listProducts(q, features = false) {
   }
 
   const projection = mode === 'text' ? { score: { $meta: 'textScore' } } : {};
+  const query = Product.find(filter, projection).sort(sort).skip(skip).limit(q.limit);
+  if (features) query.select('name tags subCategory description specifications');
+  else query.select(LIST_FIELDS).populate(POPULATE);
   const [items, total] = await Promise.all([
-    Product.find(filter, projection).select(features ? LIST_FIELDS + ' description specifications' : LIST_FIELDS).populate(POPULATE).sort(sort).skip(skip).limit(q.limit).lean(),
+    query.lean(),
     Product.countDocuments(filter),
   ]);
   const result = { items: items.map(toPublic), total, mode };
@@ -226,7 +241,17 @@ export async function updateProduct(id, { expectedStock, ...data }, by) {
       product.adjustments = [...(log?.adjustments || []), { by, before, after: data.stock, at: new Date() }].slice(-100);
     }
   }
+  if (product.catalogDraft && data.isActive) throw ApiError.badRequest('Publish drafts through the catalog importer');
+  if (product.catalogKey && data.images) {
+    const credits = new Map(product.images.map(image => [image.url, image.toObject()]));
+    if (data.images.some(image => !credits.has(image.url))) throw ApiError.badRequest('Review new image rights through the catalog importer');
+    data.images = data.images.map(image => ({ ...credits.get(image.url), ...image }));
+  }
   Object.assign(product, data);
+  if (product.catalogKey && product.modifiedPaths().some(key =>
+    !['stock', 'price', 'isFeatured', 'isActive', 'adjustments'].includes(key.split('.')[0]))) {
+    product.source.verification = 'unverified';
+  }
   try {
     await product.save();
   } catch (err) {
@@ -250,7 +275,9 @@ export async function deleteProduct(id) {
 }
 
 export async function bulkUpdateStatus(ids, isActive) {
-  const result = await Product.updateMany({ _id: { $in: ids } }, { isActive });
+  const filter = { _id: { $in: ids } };
+  if (isActive) filter.catalogDraft = { $ne: true };
+  const result = await Product.updateMany(filter, { isActive });
   return { matched: result.matchedCount, modified: result.modifiedCount };
 }
 

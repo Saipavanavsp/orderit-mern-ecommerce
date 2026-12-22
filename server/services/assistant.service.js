@@ -92,6 +92,7 @@ function card(p) {
     mrp: p.mrp,
     discountPercent: p.discountPercent,
     rating: p.rating,
+    commerceMode: p.commerceMode,
     image: p.images?.[0]?.url || '',
     inStock: p.stock > 0,
   };

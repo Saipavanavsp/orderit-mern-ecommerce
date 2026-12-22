@@ -10,7 +10,11 @@ const vectors = new Map();
 export async function refreshVectors() {
   if (building) return building;
   building = (async () => {
-    const products = await Product.find({ isActive: true }).sort({ _id: 1 }).limit(500)
+    // Sample across the whole catalog even when imports are grouped by category.
+    const ids = await Product.find({ isActive: true }).sort({ _id: 1 }).select('_id').lean();
+    const size = Math.min(ids.length, 500);
+    const sample = Array.from({ length: size }, (_, i) => ids[Math.floor((i + 0.5) * ids.length / size)]._id);
+    const products = await Product.find({ isActive: true, _id: { $in: sample } }).sort({ _id: 1 })
       .select('name subCategory tags description specifications').lean();
     if (products.length < 12) { current = undefined; return; }
     const texts = products.map(describe);
@@ -37,7 +41,7 @@ export function similarity(query) {
     const text = describe(row);
     const id = String(row._id);
     if (vectors.get(id)?.text !== text) {
-      if (vectors.size >= 1000) vectors.delete(vectors.keys().next().value);
+      if (vectors.size >= 2400) vectors.delete(vectors.keys().next().value);
       vectors.set(id, { text, v: project(text, model) });
     }
     const { v } = vectors.get(id);

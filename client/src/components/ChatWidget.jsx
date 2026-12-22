@@ -91,7 +91,7 @@ export function ChatWidget() {
                             <img src={p.image} alt="" referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded bg-white object-contain" />
                             <span className="min-w-0 flex-1">
                               <span className="line-clamp-2 text-xs text-fg">{p.name}</span>
-                              <span className="text-sm font-semibold text-fg">{formatPrice(p.price)}</span>
+                              <span className="text-sm font-semibold text-fg">{p.commerceMode === 'demo' && 'Demo price '}{formatPrice(p.price)}</span>
                             </span>
                           </Link>
                         </li>
@@ -101,7 +101,7 @@ export function ChatWidget() {
                 </div>
               ))}
               {busy && matches.map(product => <Link className="block text-sm text-primary" key={product.slug}
-                to={'/product/' + product.slug}>{product.name} {formatPrice(product.price)}</Link>)}
+                to={'/product/' + product.slug}>{product.name} {product.commerceMode === 'demo' && 'Demo price '}{formatPrice(product.price)}</Link>)}
               {busy && (
                 <div className="flex items-center gap-2 text-sm text-muted"><Spinner className="h-4 w-4" /> Looking through the catalogue…</div>
               )}

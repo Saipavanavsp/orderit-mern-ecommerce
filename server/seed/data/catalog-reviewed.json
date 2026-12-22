@@ -1,0 +1,608 @@
+[
+  {
+    "brand": "Raspberry Pi",
+    "modelName": "5 8GB",
+    "name": "Raspberry Pi 5 8GB",
+    "category": "Electronics",
+    "subCategory": "Single-board computers",
+    "description": "This 8 GB single-board computer pairs an Arm processor with two HDMI display outputs. It uses microSD storage and supports wireless networking.",
+    "price": 7500,
+    "stock": 0,
+    "manufacturerUrl": "https://www.raspberrypi.com/products/raspberry-pi-5/",
+    "specificationUrl": "https://www.raspberrypi.com/products/raspberry-pi-5/",
+    "listingUrl": "https://www.raspberrypi.com/products/raspberry-pi-5/",
+    "verifiedAt": "2026-12-22",
+    "specifications": [
+      {
+        "label": "Processor",
+        "value": "Broadcom BCM2712"
+      },
+      {
+        "label": "CPU",
+        "value": "Arm Cortex-A76, 2.4 GHz"
+      },
+      {
+        "label": "CPU cores",
+        "value": "4"
+      },
+      {
+        "label": "RAM",
+        "value": "8 GB LPDDR4X-4267"
+      },
+      {
+        "label": "Storage",
+        "value": "microSD slot"
+      },
+      {
+        "label": "Wireless",
+        "value": "802.11ac Wi-Fi"
+      },
+      {
+        "label": "Ports",
+        "value": "2 USB 3.0, 2 USB 2.0, dual micro HDMI"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/7/7d/23551-raspberry-pi-5.jpg",
+        "alt": "Raspberry Pi 5 board with 8 GB of memory",
+        "creator": "SparkFun Electronics, cropped by Elmepi",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:23551-raspberry-pi-5.jpg"
+      }
+    ]
+  },
+  {
+    "brand": "Raspberry Pi",
+    "modelName": "4 Model B",
+    "name": "Raspberry Pi 4 Model B",
+    "category": "Electronics",
+    "subCategory": "Single-board computers",
+    "description": "A Raspberry Pi desktop board with wired and wireless networking. The two micro HDMI connectors support a dual-monitor setup.",
+    "price": 5000,
+    "stock": 0,
+    "manufacturerUrl": "https://www.raspberrypi.com/products/raspberry-pi-4-model-b/",
+    "specificationUrl": "https://www.raspberrypi.com/products/raspberry-pi-4-model-b/",
+    "listingUrl": "https://www.raspberrypi.com/products/raspberry-pi-4-model-b/",
+    "verifiedAt": "2026-12-22",
+    "specifications": [
+      {
+        "label": "Ethernet",
+        "value": "Gigabit"
+      },
+      {
+        "label": "Wireless",
+        "value": "Wi-Fi and Bluetooth"
+      },
+      {
+        "label": "Ports",
+        "value": "2 micro HDMI"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Raspberry_Pi_4_B.png",
+        "alt": "Raspberry Pi 4 Model B single-board computer",
+        "creator": "Batocera Team",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Raspberry_Pi_4_B.png"
+      }
+    ]
+  },
+  {
+    "brand": "Logitech",
+    "modelName": "MX Master 3S",
+    "name": "Logitech MX Master 3S",
+    "category": "Accessories",
+    "subCategory": "Wireless mice",
+    "description": "A wireless mouse with adjustable tracking sensitivity. Logitech provides pointer settings through Logi Options+.",
+    "price": 8500,
+    "stock": 0,
+    "manufacturerUrl": "https://www.logitech.com/en-us/products/mice/mx-master-3s.html",
+    "specificationUrl": "https://www.logitech.com/en-us/products/mice/mx-master-3s.html",
+    "listingUrl": "https://www.logitech.com/en-us/products/mice/mx-master-3s.html",
+    "verifiedAt": "2026-12-22",
+    "specifications": [
+      {
+        "label": "Sensor",
+        "value": "Optical"
+      },
+      {
+        "label": "Maximum sensitivity",
+        "value": "8,000 DPI"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/25/Logitech_MX_Master_3S_HS03.jpg",
+        "alt": "Close-up of the Logitech MX Master 3S mouse",
+        "creator": "Hayden Schiff",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Logitech_MX_Master_3S_HS03.jpg"
+      }
+    ]
+  },
+  {
+    "brand": "Casio",
+    "modelName": "F-91W-1",
+    "name": "Casio F-91W-1",
+    "category": "Fashion",
+    "subCategory": "Watches",
+    "description": "A digital wristwatch with a resin band. Its lightweight case measures 8.5 mm from front to back.",
+    "price": 1295,
+    "stock": 0,
+    "manufacturerUrl": "https://www.casio.com/in/watches/casio/product.F-91W-1/",
+    "specificationUrl": "https://www.casio.com/in/watches/casio/product.F-91W-1/",
+    "listingUrl": "https://www.casio.com/in/watches/casio/product.F-91W-1/",
+    "verifiedAt": "2026-12-22",
+    "specifications": [
+      {
+        "label": "Case material",
+        "value": "Resin"
+      },
+      {
+        "label": "Band",
+        "value": "Resin"
+      },
+      {
+        "label": "Weight",
+        "value": "21 g"
+      },
+      {
+        "label": "Case dimensions",
+        "value": "38.2 × 35.2 × 8.5 mm"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/9/96/CASIO_F-91W.JPG",
+        "alt": "Casio F-91W digital wristwatch",
+        "creator": "U-95",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:CASIO_F-91W.JPG"
+      }
+    ],
+    "modelNumber": "F-91W-1",
+    "mrp": 1295,
+    "priceSourceUrl": "https://www.casio.com/in/watches/casio/product.F-91W-1/"
+  },
+  {
+    "name": "Google Pixel 9 Pro 5G 256GB",
+    "modelName": "Pixel 9 Pro",
+    "modelNumber": "GEC77",
+    "brand": "Google",
+    "category": "Mobiles",
+    "subCategory": "Premium flagship smartphones",
+    "description": "The 256 GB Pixel 9 Pro pairs a 6.3-inch OLED panel with three rear cameras. Its telephoto lens provides 5× optical zoom.",
+    "colors": [
+      "Obsidian"
+    ],
+    "dimensions": "152.8 × 72 × 8.5 mm",
+    "weight": "199 g",
+    "price": 85000,
+    "stock": 0,
+    "manufacturerUrl": "https://support.google.com/pixelphone/answer/7158570?hl=en",
+    "specificationUrl": "https://support.google.com/pixelphone/answer/7158570?hl=en",
+    "listingUrl": "https://www.croma.com/google-pixel-9-pro-5g-16gb-ram-256gb-obsidian-/p/309165",
+    "verifiedAt": "2026-12-22",
+    "specifications": [
+      {
+        "label": "Chipset",
+        "value": "Google Tensor G4"
+      },
+      {
+        "label": "RAM",
+        "value": "16 GB"
+      },
+      {
+        "label": "Storage",
+        "value": "256 GB"
+      },
+      {
+        "label": "Display size",
+        "value": "6.3 inches"
+      },
+      {
+        "label": "Display technology",
+        "value": "LTPO OLED"
+      },
+      {
+        "label": "Resolution",
+        "value": "1280 × 2856"
+      },
+      {
+        "label": "Refresh rate",
+        "value": "1–120 Hz"
+      },
+      {
+        "label": "Rear cameras",
+        "value": "50 MP wide, 48 MP ultrawide, 48 MP telephoto"
+      },
+      {
+        "label": "Front camera",
+        "value": "42 MP"
+      },
+      {
+        "label": "Battery",
+        "value": "4,700 mAh typical"
+      },
+      {
+        "label": "Charging",
+        "value": "Qi wireless charging"
+      },
+      {
+        "label": "Launch operating system",
+        "value": "Android 14"
+      },
+      {
+        "label": "Network",
+        "value": "5G"
+      },
+      {
+        "label": "SIM",
+        "value": "Nano SIM and eSIM"
+      },
+      {
+        "label": "Ingress protection",
+        "value": "IP68"
+      },
+      {
+        "label": "Biometrics",
+        "value": "Fingerprint and face unlock"
+      },
+      {
+        "label": "Weight",
+        "value": "199 g"
+      },
+      {
+        "label": "Dimensions",
+        "value": "152.8 × 72 × 8.5 mm"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Camera_of_Google_Pixel_9_Pro_-_2.jpg",
+        "alt": "Rear camera assembly of the Google Pixel 9 Pro",
+        "creator": "Kyu3a",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Camera_of_Google_Pixel_9_Pro_-_2.jpg"
+      }
+    ]
+  },
+  {
+    "name": "Apple iPhone 17e 256GB",
+    "brand": "Apple",
+    "manufacturer": "Apple",
+    "modelName": "iPhone 17e",
+    "category": "Mobiles",
+    "subCategory": "Smartphones",
+    "description": "The iPhone 17e pairs a 6.1-inch OLED display with the A19 chip. This configuration has 256 GB of storage and supports USB-C and MagSafe charging.",
+    "manufacturerUrl": "https://www.apple.com/in/iphone-17e/specs/",
+    "specificationUrl": "https://www.apple.com/in/iphone-17e/specs/",
+    "listingUrl": "https://www.apple.com/in/shop/buy-iphone/iphone-17e",
+    "priceSourceUrl": "https://www.apple.com/in/shop/buy-iphone/iphone-17e",
+    "verifiedAt": "2026-12-22",
+    "price": 79900,
+    "mrp": 79900,
+    "stock": 0,
+    "colors": [
+      "Black",
+      "White",
+      "Soft Pink"
+    ],
+    "weight": "170 g",
+    "dimensions": "146.7 × 71.5 × 7.8 mm",
+    "specifications": [
+      {
+        "label": "Chipset",
+        "value": "Apple A19"
+      },
+      {
+        "label": "CPU",
+        "value": "6 cores"
+      },
+      {
+        "label": "GPU",
+        "value": "4 cores"
+      },
+      {
+        "label": "Storage",
+        "value": "256 GB"
+      },
+      {
+        "label": "Display",
+        "value": "6.1-inch OLED"
+      },
+      {
+        "label": "Resolution",
+        "value": "2532 × 1170"
+      },
+      {
+        "label": "Main camera",
+        "value": "48 MP"
+      },
+      {
+        "label": "Front camera",
+        "value": "12 MP TrueDepth"
+      },
+      {
+        "label": "Network",
+        "value": "5G"
+      },
+      {
+        "label": "Charging",
+        "value": "USB-C and up to 15 W MagSafe"
+      },
+      {
+        "label": "Biometrics",
+        "value": "Facial recognition"
+      },
+      {
+        "label": "Ingress protection",
+        "value": "IP68"
+      },
+      {
+        "label": "Weight",
+        "value": "170 g"
+      },
+      {
+        "label": "Dimensions",
+        "value": "146.7 × 71.5 × 7.8 mm"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/3/39/IPhone_17e_backside.jpg",
+        "creator": "茅野ふたば",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:IPhone_17e_backside.jpg",
+        "alt": "Rear of the Apple iPhone 17e",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+      }
+    ]
+  },
+  {
+    "name": "Apple TV 4K Wi-Fi 64GB (3rd generation)",
+    "modelName": "TV 4K Wi-Fi 64GB (3rd generation)",
+    "brand": "Apple",
+    "category": "TV & Appliances",
+    "subCategory": "Streaming devices",
+    "description": "This Wi-Fi edition connects to a television through HDMI and supports 4K playback at up to 60 frames per second. It has 64 GB of storage.",
+    "price": 14900,
+    "stock": 0,
+    "verifiedAt": "2026-12-22",
+    "manufacturerUrl": "https://support.apple.com/en-us/101605",
+    "specificationUrl": "https://support.apple.com/en-us/101605",
+    "listingUrl": "https://www.croma.com/apple-tv-4k-with-siri-remote-wi-fi-supported-mn873hn-a-black-/p/264290",
+    "specifications": [
+      {
+        "label": "Storage",
+        "value": "64 GB"
+      },
+      {
+        "label": "Video",
+        "value": "4K60, HDR10, HDR10+, Dolby Vision"
+      },
+      {
+        "label": "Connector",
+        "value": "HDMI 2.1"
+      },
+      {
+        "label": "Wireless",
+        "value": "Dual-band Wi-Fi 6 and Bluetooth 5.0"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/81/Apple_TV_4K_4gen_64gb.jpg",
+        "alt": "Third-generation Apple TV 4K Wi-Fi streaming box",
+        "creator": "Davidbspalding",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Apple_TV_4K_4gen_64gb.jpg"
+      }
+    ],
+    "modelNumber": "A2737",
+    "colors": [
+      "Black"
+    ]
+  },
+  {
+    "name": "AeroPress Original Coffee Maker",
+    "modelName": "Original Coffee Maker",
+    "brand": "AeroPress",
+    "category": "Home Appliances",
+    "subCategory": "Coffee machines",
+    "description": "This manual brewer presses the coffee through a paper filter using air pressure. The chamber holds up to 10 fluid ounces.",
+    "price": 3990,
+    "stock": 0,
+    "verifiedAt": "2026-12-22",
+    "manufacturerUrl": "https://aeropress.com/products/aeropress-coffee-maker",
+    "specificationUrl": "https://aeropress.com/products/aeropress-coffee-maker",
+    "listingUrl": "https://aeropress.com/products/aeropress-coffee-maker",
+    "specifications": [
+      {
+        "label": "Capacity",
+        "value": "10 fl oz"
+      },
+      {
+        "label": "Brewing",
+        "value": "Manual air pressure"
+      },
+      {
+        "label": "Filter",
+        "value": "Paper micro-filter"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Aeropress_setup.jpg",
+        "alt": "An AeroPress coffee maker set up for brewing",
+        "creator": "Ldiggity",
+        "license": "CC BY-SA 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Aeropress_setup.jpg"
+      }
+    ]
+  },
+  {
+    "name": "Bialetti Moka Express 4 Cup",
+    "modelName": "Moka Express 4 Cup",
+    "brand": "Bialetti",
+    "category": "Home Appliances",
+    "subCategory": "Coffee machines",
+    "description": "The four-cup Moka Express is an aluminium stovetop coffee maker. The brewed coffee collects in the upper section of the pot.",
+    "price": 4490,
+    "stock": 0,
+    "verifiedAt": "2026-12-22",
+    "manufacturerUrl": "https://www.bialetti.com/us_en/moka-express-4-tazze-1.html",
+    "specificationUrl": "https://www.bialetti.com/us_en/moka-express-4-tazze-1.html",
+    "listingUrl": "https://www.bialetti.com/us_en/moka-express-4-tazze-1.html",
+    "specifications": [
+      {
+        "label": "Capacity",
+        "value": "4 moka cups"
+      },
+      {
+        "label": "Material",
+        "value": "Aluminium"
+      },
+      {
+        "label": "Type",
+        "value": "Stovetop coffee maker"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/7/7b/Moka_Express_Bialetti.jpg",
+        "alt": "Bialetti Moka Express stovetop coffee maker, representative model photo",
+        "creator": "Mystère Martin",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Moka_Express_Bialetti.jpg"
+      }
+    ]
+  },
+  {
+    "brand": "Casio",
+    "modelName": "A158WA-1",
+    "modelNumber": "A158WA-1",
+    "name": "Casio A158WA-1 Digital Watch",
+    "category": "Fashion",
+    "subCategory": "Watches",
+    "description": "A water-resistant digital watch with a chrome-plated resin case. The steel bracelet uses an adjustable clasp.",
+    "manufacturerUrl": "https://www.casio.com/in/watches/casio/product.A158WA-1/",
+    "specificationUrl": "https://www.casio.com/in/watches/casio/product.A158WA-1/",
+    "listingUrl": "https://www.casio.com/in/watches/casio/product.A158WA-1/",
+    "priceSourceUrl": "https://www.casio.com/in/watches/casio/product.A158WA-1/",
+    "price": 1895,
+    "mrp": 1895,
+    "stock": 0,
+    "verifiedAt": "2026-12-22",
+    "specifications": [
+      {
+        "label": "Band",
+        "value": "Stainless steel"
+      },
+      {
+        "label": "Battery",
+        "value": "CR2016"
+      },
+      {
+        "label": "Clasp",
+        "value": "Adjustable"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/07/Casio_A158W.jpg",
+        "alt": "Casio A158W series digital watch",
+        "creator": "Casiolink",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Casio_A158W.jpg"
+      }
+    ]
+  },
+  {
+    "brand": "Apple",
+    "modelName": "AirPods Pro 2",
+    "name": "Apple AirPods Pro 2 with MagSafe Charging Case (Lightning)",
+    "category": "Accessories",
+    "subCategory": "Wireless earbuds",
+    "description": "These second-generation wireless earbuds use Apple’s H2 chip for active noise cancellation. The case supports MagSafe charging and a Lightning connection.",
+    "manufacturerUrl": "https://support.apple.com/en-in/111851",
+    "specificationUrl": "https://support.apple.com/en-in/111851",
+    "listingUrl": "https://www.croma.com/apple-airpods-pro-2nd-generation-with-magsafe-charging-case/p/262015",
+    "price": 19900,
+    "stock": 0,
+    "verifiedAt": "2026-12-22",
+    "specifications": [
+      {
+        "label": "Chip",
+        "value": "Apple H2"
+      },
+      {
+        "label": "Wireless",
+        "value": "Bluetooth 5.3"
+      },
+      {
+        "label": "Case charging",
+        "value": "Lightning, MagSafe, Qi or Apple Watch charger"
+      }
+    ],
+    "images": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/2f/AirPods_Pro_(2nd_generation).jpg",
+        "alt": "Second-generation AirPods Pro with their charging case",
+        "creator": "Hajoon0102",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:AirPods_Pro_(2nd_generation).jpg"
+      }
+    ]
+  },
+  {
+    "name": "Google TV Streamer Voice Remote",
+    "brand": "Google",
+    "modelName": "TV Streamer Voice Remote",
+    "category": "TV & Appliances",
+    "subCategory": "TV remotes",
+    "description": "This replacement remote works with the Google TV Streamer and the HD and 4K versions of Chromecast with Google TV. It runs on two AAA batteries.",
+    "price": 2500,
+    "stock": 0,
+    "verifiedAt": "2026-12-22",
+    "manufacturerUrl": "https://store.google.com/product/google_tv_streamer_remote?hl=en-US",
+    "specificationUrl": "https://store.google.com/product/google_tv_streamer_remote?hl=en-US",
+    "listingUrl": "https://store.google.com/product/google_tv_streamer_remote?hl=en-US",
+    "specifications": [
+      {
+        "label": "Wireless",
+        "value": "Bluetooth and infrared"
+      },
+      {
+        "label": "Batteries",
+        "value": "2 AAA"
+      },
+      {
+        "label": "Weight without batteries",
+        "value": "1.4 oz"
+      }
+    ],
+    "images": [
+      {
+        "alt": "Google TV Streamer Voice Remote",
+        "creator": "Dennis Sylvester Hurd",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Google_TV_Streamer_Remote_(55234200167).jpg",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/5/56/Google_TV_Streamer_Remote_%2855234200167%29.jpg"
+      }
+    ]
+  }
+]

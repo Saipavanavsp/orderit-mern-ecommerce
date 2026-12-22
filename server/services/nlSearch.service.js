@@ -3,7 +3,7 @@
 import { similarity } from './vectorIndex.js';
 import { embed, fuse } from './discovery.js';
 import { Brand } from '../models/Brand.js';
-import { listProducts } from './product.service.js';
+import { listProducts, hydrateRankedPage } from './product.service.js';
 
 const CATEGORY_KEYWORDS = [
   { slug: 'mobiles', words: ['phone', 'phones', 'mobile', 'mobiles', 'smartphone', 'smartphones', 'iphone', 'android'] },
@@ -223,13 +223,13 @@ export async function naturalLanguageSearch(query, { page = 1, limit = 12 } = {}
   let result = await listProducts({ ...base, search: parsed.keywords.join(' ') || undefined });
   const semantic = similarity(parsed.keywords.join(' '));
   if (base.sort === 'relevance' && parsed.keywords.length && (semantic || embed(query).some(Boolean)) &&
-      process.env.HYBRID_SEARCH !== 'off' && result.total <= 500) {
-    const pool = await listProducts({ ...base, page: 1, limit: 500 }, true);
-    if (pool.total <= 500) {
+      process.env.HYBRID_SEARCH !== 'off' && result.total <= 2400) {
+    const pool = await listProducts({ ...base, page: 1, limit: 2400 }, true);
+    if (pool.total <= 2400) {
       const lexical = result.total <= limit && page === 1 ? result :
-        await listProducts({ ...base, search: parsed.keywords.join(' '), page: 1, limit: 500 });
+        await listProducts({ ...base, search: parsed.keywords.join(' '), page: 1, limit: 2400 }, true);
       const ranked = fuse(query, lexical.items, pool.items, semantic);
-      result = { total: ranked.length, items: ranked.slice((page - 1) * limit, page * limit) };
+      result = { total: ranked.length, items: await hydrateRankedPage(ranked.slice((page - 1) * limit, page * limit)) };
     }
   }
   if (result.total === 0 && parsed.keywords.length && Object.keys(parsed.filters).length) {

@@ -80,9 +80,10 @@ export default function ProductDetail() {
           </nav>}
           <h1 className="mt-1 text-2xl font-semibold leading-snug text-fg">{product.name}</h1>
           <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm hover:underline">
-            <RatingStars value={product.rating} showValue count={product.numReviews} />
+            {product.numReviews > 0 ? <RatingStars value={product.rating} showValue count={product.numReviews} /> : <span className="text-sm text-muted">No reviews yet</span>}
           </a>
           <div className="mt-5 border-t border-line pt-5">
+            {product.commerceMode === 'demo' && <p className="text-sm text-muted">OrderIt demo price and inventory</p>}
             <Price price={product.price} mrp={product.mrp} discountPercent={product.discountPercent} size="lg" />
             <p className="mt-1 text-xs text-muted">Inclusive of all charges except GST, added at checkout</p>
           </div>
@@ -121,6 +122,19 @@ export default function ProductDetail() {
           <section className="mt-6">
             <h2 className="mb-2 font-semibold text-fg">Description</h2>
             <p className="whitespace-pre-line text-sm leading-relaxed text-fg">{product.description}</p>
+            {product.source?.verification === 'reviewed' && (
+              <div className="mt-3 text-sm text-muted">
+                <a className="underline" href={product.source.specificationUrl} rel="noreferrer" target="_blank">Product specifications</a>
+                {' · Checked '}{product.source.verifiedAt.slice(0, 10)}
+                {product.source.priceSourceUrl && <> · <a className="underline" href={product.source.priceSourceUrl}>Reference MRP</a></>}
+              </div>
+            )}
+            {product.images?.filter(image => image.licenseUrl && image.sourceUrl).map(image => (
+              <p className="mt-1 text-xs text-muted" key={image.url}>
+                <a className="underline" href={image.sourceUrl}>{image.creator}</a>
+                {' · '}<a className="underline" href={image.licenseUrl}>{image.license}</a>
+              </p>
+            ))}
           </section>
           {product.specifications?.length > 0 && (
             <section className="mt-6">

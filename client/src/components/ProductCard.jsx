@@ -60,12 +60,13 @@ function ProductCardBase({ product }) {
           {product.brand?.name && <p className="text-xs font-medium uppercase tracking-wide text-muted">{product.brand.name}</p>}
           <h3 className="line-clamp-2 text-sm text-fg group-hover:text-primary">{product.name}</h3>
           <div className="flex items-center gap-2">
-            <RatingBadge value={product.rating} />
+            {product.numReviews > 0 && <RatingBadge value={product.rating} />}
             {product.recommendation?.reasons?.length > 0 && <span className="text-xs text-muted">{product.recommendation.reasons[0]}</span>}
             {product.matchReasons?.length > 0 && <span className="text-xs text-muted">{product.matchReasons.at(-1)}</span>}
             {product.numReviews > 0 && <span className="text-xs text-muted">({product.numReviews})</span>}
           </div>
           <div className="mt-auto pt-1">
+            {product.commerceMode === 'demo' && <span className="text-xs text-muted">Demo price and stock</span>}
             <Price price={product.price} mrp={product.mrp} discountPercent={product.discountPercent} />
           </div>
           {product.isLowStock && <p className="text-xs font-medium text-warning">Only {product.stock} left</p>}
