@@ -27,9 +27,14 @@ export const payOrder = asyncHandler(async (req, res) => {
   sendSuccess(res, { order }, { message: 'Payment successful' });
 });
 
+export const requestReturn = asyncHandler(async (req, res) => {
+  const order = await orderService.requestReturn(req.user._id, req.params.id);
+  sendSuccess(res, { order }, { message: 'Return requested' });
+});
+
 export const cancelOrder = asyncHandler(async (req, res) => {
   const order = await orderService.cancelMyOrder(req.user._id, req.params.id, req.body.reason);
-  sendSuccess(res, { order }, { message: 'Order cancelled' });
+  sendSuccess(res, { order }, { message: order.status === 'cancelled' ? 'Order cancelled' : 'Cancellation requested' });
 });
 
 export const paymentConfig = asyncHandler(async (_req, res) => sendSuccess(res, paymentService.getConfig()));
@@ -44,6 +49,10 @@ export const simulatePayment = asyncHandler(async (req, res) => {
 });
 
 // ----- Admin -----
+export const reviewRisk = asyncHandler(async (req, res) => {
+  await orderService.reviewRisk(req.params.id, req.body?.decision, req.user._id);
+  sendSuccess(res, { decision: req.body.decision });
+});
 export const adminListOrders = asyncHandler(async (req, res) => {
   const { items, total, statusCounts } = await orderService.adminListOrders(req.query);
   sendSuccess(res, { orders: items, statusCounts }, { meta: paginationMeta(req.query.page, req.query.limit, total) });

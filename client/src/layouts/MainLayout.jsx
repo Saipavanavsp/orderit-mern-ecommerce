@@ -1,5 +1,6 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
 import { useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Header } from '../components/Header.jsx';
 import { Footer } from '../components/Footer.jsx';
@@ -9,6 +10,7 @@ import { catalogApi } from '../services/index.js';
 
 export function MainLayout() {
   const { data } = useAsync(() => catalogApi.categories().then((r) => r.data.categories), []);
+  const owner = useSelector(s => s.auth.user?._id);
   const categories = data || [];
   const { pathname } = useLocation();
 
@@ -26,7 +28,7 @@ export function MainLayout() {
         <Outlet context={{ categories }} />
       </main>
       <Footer categories={categories} />
-      <ChatWidget />
+      <ChatWidget key={owner || 'guest'} />
     </div>
   );
 }

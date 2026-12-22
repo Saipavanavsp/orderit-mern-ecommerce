@@ -1,0 +1,31 @@
+# Implementation checklist
+
+- [x] Baseline source survey, dataset counts and regression tests
+- [x] SKU variants, transactional reservations, expiry, discrepancy alerts, stale edits and return review
+- [x] Local simulator, provider adapter tests, capture recovery and refund reconciliation
+- [x] Redis 7 cache and quota checks, BullMQ scheduling, failure inspection and restart
+- [x] Catalog-trained search experiment, assistant owner checks and homepage personalization controls
+- [x] Live status stream, risk review, inventory and date-filtered order outcomes
+- [x] Mobile account menu keyboard navigation
+- [x] Local security checks, two React builds, Playwright workflows, read and checkout load scenarios
+- [x] Local Compose stack, Prometheus authentication, Grafana provisioning and token rotation recovery
+- [x] Persist signed capture and refund events and order mail with retry leases
+- [x] Test streaming cards, aggregate activity, query plans and container scans locally
+- [x] Separate six BullMQ tasks and verify scheduling, retry and Redis disconnect recovery
+- [x] Test local SMTP transient failure and competing retries
+- [x] Run real Qwen3 via Ollama with catalog validation
+- [x] Evaluate 28 catalog searches and ten synthetic held-out recommendation cases
+- [x] Run ten browser accessibility audits including payment history, tablet cart and payment dialog
+- [x] Repeat original versus current read load and isolate non-AI catalog performance
+- [x] Prepare deployment profiles, staging checks, backup and rollback instructions
+- [x] Record payment transitions and verify refund-before-capture recovery and replay
+- [x] Test dialog focus wrapping, Escape and return focus in storefront and admin
+- [x] Add scoped type checks, backend syntax checks, dependency review and Compose readiness checks to CI
+- [x] Verify both production SPAs and rescan the three locally deployed images
+- [x] Update Phase 19 evidence against all A through G criteria in FINAL_IMPLEMENTATION_REPORT.md
+- [ ] Verify external Razorpay test account and webhook delivery
+- [ ] Obtain independent relevance judgments, representative interaction data and manual screen-reader feedback
+- [x] Restore an isolated MongoDB archive and roll the candidate API back to the previous local image
+- [x] Verify disposable Docker staging with both SPAs and API rollback
+- [x] Verify hosted CI on review commit 0d8a88d in GitHub Actions run 51021118092
+- [x] Complete Phase 19 for the sandbox and Docker scope with keyboard and accessibility tree regression checks

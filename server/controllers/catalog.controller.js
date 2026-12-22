@@ -1,4 +1,5 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { cached } from '../services/cache.js';
 import * as categoryService from '../services/category.service.js';
 import * as brandService from '../services/brand.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -7,7 +8,7 @@ import { sendSuccess } from '../utils/response.js';
 const wantsAll = (req) => req.query.all === 'true' && req.user?.role === 'admin';
 
 export const listCategories = asyncHandler(async (req, res) => {
-  sendSuccess(res, { categories: await categoryService.listCategories({ includeInactive: wantsAll(req) }) });
+  sendSuccess(res, { categories: wantsAll(req) ? await categoryService.listCategories({ includeInactive: true }) : await cached('categories', () => categoryService.listCategories()) });
 });
 
 export const getCategory = asyncHandler(async (req, res) => {
@@ -29,7 +30,9 @@ export const deleteCategory = asyncHandler(async (req, res) => {
 });
 
 export const listBrands = asyncHandler(async (req, res) => {
-  const brands = await brandService.listBrands({ category: req.query.category, includeInactive: wantsAll(req) });
+  const brands = req.query.category || wantsAll(req)
+    ? await brandService.listBrands({ category: req.query.category, includeInactive: wantsAll(req) })
+    : await cached('brands', () => brandService.listBrands());
   sendSuccess(res, { brands });
 });
 

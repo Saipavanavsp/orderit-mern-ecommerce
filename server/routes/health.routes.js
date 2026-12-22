@@ -26,4 +26,9 @@ router.get('/', (_req, res) => {
   });
 });
 
+router.get('/ready', (_req, res) => {
+  const ready = dbState() === 'connected';
+  res.status(ready ? 200 : 503).json({ ready });
+});
+
 export default router;

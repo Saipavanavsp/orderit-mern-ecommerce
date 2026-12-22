@@ -60,6 +60,7 @@ With Razorpay test keys configured, step 6 is replaced by the Razorpay Checkout 
 
 | Method | Path | Access | Description |
 |---|---|---|---|
+| `GET` | `/health/ready` | Public | Database connection readiness |
 | `GET` | `/health` | Public | Service and database health check |
 
 ### Auth
@@ -169,14 +170,17 @@ With Razorpay test keys configured, step 6 is replaced by the Razorpay Checkout 
 |---|---|---|---|
 | `POST` | `/orders` | Logged in | Place order from cart (server-side totals, coupon re-validated) (JSON body) |
 | `GET` | `/orders/my` | Logged in | My orders (query params) |
+| `GET` | `/orders/{id}/events` | Logged in | Stream owned order refresh signals (SSE) |
 | `GET` | `/orders/{id}` | Logged in | Order detail with status history |
 | `PUT` | `/orders/{id}/pay` | Logged in | Verify Razorpay signature and mark paid (decrements stock) (JSON body) |
+| `PUT` | `/orders/{id}/return` | Logged in | Request return within seven days of delivery |
 | `PUT` | `/orders/{id}/cancel` | Logged in | Cancel order (restores stock, refunds if paid) (JSON body) |
 
 ### Payments
 
 | Method | Path | Access | Description |
 |---|---|---|---|
+| `POST` | `/payments/webhook` | Public | Razorpay test capture using X-Razorpay-Signature over raw JSON |
 | `GET` | `/payments/config` | Public | Payment mode (razorpay or simulation) and public key id |
 | `POST` | `/payments/create-order` | Logged in | Create a Razorpay (test) / simulated payment order (JSON body) |
 | `POST` | `/payments/simulate` | Logged in | Simulation mode only: returns a signed payment result (JSON body) |
@@ -185,6 +189,8 @@ With Razorpay test keys configured, step 6 is replaced by the Razorpay Checkout 
 
 | Method | Path | Access | Description |
 |---|---|---|---|
+| `GET` | `/admin/jobs` | Admin | Inspect maintenance queue counts and failed jobs |
+| `POST` | `/admin/jobs/{jobId}/retry` | Admin | Retry a failed maintenance job |
 | `GET` | `/admin/dashboard` | Admin | Dashboard KPIs, 30-day sales, top products, low stock |
 | `GET` | `/admin/analytics/summary` | Admin | KPI summary |
 | `GET` | `/admin/analytics/sales` | Admin | Revenue/orders time series (query params) |
@@ -198,6 +204,7 @@ With Razorpay test keys configured, step 6 is replaced by the Razorpay Checkout 
 | `GET` | `/admin/inventory/low-stock` | Admin | Low-stock and out-of-stock products (query params) |
 | `GET` | `/admin/orders` | Admin | All orders with filters and status counts (query params) |
 | `GET` | `/admin/orders/{id}` | Admin | Order detail with payments |
+| `PUT` | `/admin/orders/{id}/review` | Admin | Record final advisory review (JSON body) |
 | `PUT` | `/admin/orders/{id}/status` | Admin | Change status (processing, shipped, delivered, cancelled) (JSON body) |
 | `GET` | `/admin/users` | Admin | Users with order stats (query params) |
 | `GET` | `/admin/users/{id}` | Admin | User with recent orders |
@@ -229,4 +236,4 @@ With Razorpay test keys configured, step 6 is replaced by the Razorpay Checkout 
 | `GET` | `/ai/recommendations/me` | Logged in | Personalised recommendations from my orders and wishlist (query params) |
 | `GET` | `/ai/recommendations/{productId}` | Public | Item-to-item recommendations with reasons (query params) |
 
-_Total: 93 endpoints._
+_Total: 100 endpoints._

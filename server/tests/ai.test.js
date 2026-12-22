@@ -1,4 +1,5 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { learnAffinity, Affinity } from '../services/affinity.js';
 import request from 'supertest';
 import { app, API, closeTestDb, connectTestDb, createCatalog, createUserAgent } from './helpers/setup.js';
 import { parseQuery, _resetBrandCache } from '../services/nlSearch.service.js';
@@ -59,6 +60,12 @@ describe('Natural-language query parser', () => {
 });
 
 describe('GET /ai/search', () => {
+  test('maps photography to camera metadata with budget and feature explanation', async () => {
+    const res = await request(app).get(API + '/ai/search').query({ q: 'phone photography under 20000' });
+    expect(res.body.data.products.map(p => p.name)).toEqual(['Samsung Galaxy M14 5G']);
+    expect(res.body.data.products[0].matchReasons).toContain('Related features: photography');
+  });
+
   test('applies parsed filters and keyword relevance', async () => {
     const res = await request(app).get(`${API}/ai/search`).query({ q: 'phone under 20000 with good camera' });
     expect(res.status).toBe(200);
@@ -83,6 +90,15 @@ describe('POST /ai/chat (rule-based fallback, no API key)', () => {
     expect(res.body.data.source).toBe('rule-based');
     expect(res.body.data.products[0].slug).toBe('samsung-galaxy-m14-5g');
     expect(res.body.data.reply).toMatch(/Samsung Galaxy M14 5G at ₹13,999/);
+  });
+
+  test('compares real matches and summarizes approved ratings only', async () => {
+    const comparison = (await ask('compare phones under 20000')).body.data;
+    expect(comparison.products).toHaveLength(2);
+    expect(comparison.products.every(p => p.price <= 20000)).toBe(true);
+    expect(comparison.reply).toContain('out of stock');
+    const reviews = (await ask('show reviews', { productSlug: catalog.products[0].slug })).body.data;
+    expect(reviews.reply).toContain('no approved reviews');
   });
 
   test('answers policy questions', async () => {
@@ -125,13 +141,29 @@ describe('POST /ai/chat (Claude path with a fake client)', () => {
     );
     const res = await request(app).post(`${API}/ai/chat`).send({ messages: [{ role: 'user', content: 'phone under 20000' }] });
     expect(res.body.data.source).toBe('claude');
-    expect(res.body.data.reply).not.toMatch(/\[\[/);
+    expect(res.body.data.reply).not.toMatch(/\[\[|Pixel/);
+    expect(res.body.data.reply).toContain('13,999 in stock');
     expect(res.body.data.products.map((p) => p.slug)).toEqual(['samsung-galaxy-m14-5g']);
     // request shape: server-side model, catalog in the user turn, stable system prompt
     expect(lastRequest.model).toBe(env.anthropic.model);
     expect(lastRequest.system).toMatch(/ShopVerse Assistant/);
     expect(lastRequest.messages.at(-1).content).toMatch(/<catalog>[\s\S]*samsung-galaxy-m14-5g/);
     expect(lastRequest.fallbacks).toBe('default');
+  });
+
+  test('streams only resolved references and omits untrusted model text', async () => {
+    assistant.setClient(fake(async function* () {
+      for (const text of ['Wrong price 1 [[samsung-', 'galaxy-m14-5g]]', ' [[not-real]] [[samsung-galaxy-m14-5g]]']) {
+        yield { type: 'content_block_delta', delta: { type: 'text_delta', text } };
+      }
+    }));
+    const res = await request(app).post(API + '/ai/chat').set('Accept', 'application/x-ndjson')
+      .send({ messages: [{ role: 'user', content: 'phone under 20000' }] }).expect(200);
+    const rows = res.text.trim().split('\n').map(line => JSON.parse(line));
+    expect(rows).toHaveLength(2);
+    expect(rows[0].product.price).toBe(13999);
+    expect(rows[1].result.reply).toContain('13,999');
+    expect(res.text).not.toMatch(/Wrong price|not-real/);
   });
 
   test('falls back to rules on API errors and refusals', async () => {
@@ -165,9 +197,30 @@ describe('Recommendations', () => {
   test('personalised recommendations need login and use history', async () => {
     expect((await request(app).get(`${API}/ai/recommendations/me`)).status).toBe(401);
     const { agent } = await createUserAgent();
+    const cold = (await agent.get(API + '/ai/recommendations/me')).body.data;
+    expect(cold.basedOn).toBe(0);
+    expect(cold.products[0].name).toBe(catalog.products[0].name);
     await agent.post(`${API}/wishlist/${catalog.products[0]._id}`);
     const res = await agent.get(`${API}/ai/recommendations/me`);
     expect(res.body.data.basedOn).toBe(1);
     expect(res.body.data.products.length).toBeGreaterThan(0);
   });
+});
+
+test('collaborative fallback requires three distinct histories and persists only aggregate products', async () => {
+  const a = String(catalog.products[0]._id);
+  const b = String(catalog.products[3]._id);
+  expect(learnAffinity([[a,b,b],[a,b]]).pairs).toEqual([]);
+  const snapshot = learnAffinity([[a,b],[a,b],[a,b]]);
+  expect(snapshot.pairs).toContainEqual({ base: a, candidate: b, weight: 1 });
+  await Affinity.create({ _id: 'recent', ...snapshot, builtAt: new Date() });
+  const { agent } = await createUserAgent();
+  await agent.post(API + '/wishlist/' + a).expect(201);
+  const response = await agent.get(API + '/ai/recommendations/me').expect(200);
+  expect(response.body.data.products.find(p => p._id === b).recommendation.reasons).toContain('similar purchase histories');
+});
+
+test('lens descriptions alone do not restrict results to consumer electronics', () => {
+  expect(parseQuery('quad camera').filters.category).toBeUndefined();
+  expect(parseQuery('digital camera').filters.subCategory).toBe('Cameras');
 });

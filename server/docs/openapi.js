@@ -15,6 +15,7 @@ import * as aiV from '../validators/ai.validators.js';
 // [method, path, tag, summary, access, { body, query }]
 // access: public | optional | user | admin
 export const ROUTES = [
+  ['get', '/health/ready', 'Health', 'Database connection readiness', 'public'],
   ['get', '/health', 'Health', 'Service and database health check', 'public'],
 
   ['post', '/auth/register', 'Auth', 'Register a customer account (sets auth cookies)', 'public', { body: authV.registerSchema }],
@@ -80,14 +81,19 @@ export const ROUTES = [
 
   ['post', '/orders', 'Orders', 'Place order from cart (server-side totals, coupon re-validated)', 'user', { body: orderV.createOrderSchema }],
   ['get', '/orders/my', 'Orders', 'My orders', 'user', { query: orderV.myOrdersQuery }],
+  ['get', '/orders/{id}/events', 'Orders', 'Stream owned order refresh signals (SSE)', 'user'],
   ['get', '/orders/{id}', 'Orders', 'Order detail with status history', 'user'],
   ['put', '/orders/{id}/pay', 'Orders', 'Verify Razorpay signature and mark paid (decrements stock)', 'user', { body: orderV.payOrderSchema }],
+  ['put', '/orders/{id}/return', 'Orders', 'Request return within seven days of delivery', 'user'],
   ['put', '/orders/{id}/cancel', 'Orders', 'Cancel order (restores stock, refunds if paid)', 'user', { body: orderV.cancelOrderSchema }],
 
+  ['post', '/payments/webhook', 'Payments', 'Razorpay test capture using X-Razorpay-Signature over raw JSON', 'public'],
   ['get', '/payments/config', 'Payments', 'Payment mode (razorpay or simulation) and public key id', 'public'],
   ['post', '/payments/create-order', 'Payments', 'Create a Razorpay (test) / simulated payment order', 'user', { body: orderV.createPaymentSchema }],
   ['post', '/payments/simulate', 'Payments', 'Simulation mode only: returns a signed payment result', 'user', { body: orderV.simulatePaymentSchema }],
 
+  ['get', '/admin/jobs', 'Admin', 'Inspect maintenance queue counts and failed jobs', 'admin'],
+  ['post', '/admin/jobs/{jobId}/retry', 'Admin', 'Retry a failed maintenance job', 'admin'],
   ['get', '/admin/dashboard', 'Admin', 'Dashboard KPIs, 30-day sales, top products, low stock', 'admin'],
   ['get', '/admin/analytics/summary', 'Admin', 'KPI summary', 'admin'],
   ['get', '/admin/analytics/sales', 'Admin', 'Revenue/orders time series', 'admin', { query: adminV.salesQuery }],
@@ -101,6 +107,7 @@ export const ROUTES = [
   ['get', '/admin/inventory/low-stock', 'Admin', 'Low-stock and out-of-stock products', 'admin', { query: adminV.lowStockQuery }],
   ['get', '/admin/orders', 'Admin', 'All orders with filters and status counts', 'admin', { query: orderV.adminOrderListQuery }],
   ['get', '/admin/orders/{id}', 'Admin', 'Order detail with payments', 'admin'],
+  ['put', '/admin/orders/{id}/review', 'Admin', 'Record final advisory review', 'admin', { body: orderV.reviewDecision }],
   ['put', '/admin/orders/{id}/status', 'Admin', 'Change status (processing, shipped, delivered, cancelled)', 'admin', { body: orderV.orderStatusSchema }],
   ['get', '/admin/users', 'Admin', 'Users with order stats', 'admin', { query: adminV.userListQuery }],
   ['get', '/admin/users/{id}', 'Admin', 'User with recent orders', 'admin'],

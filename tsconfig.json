@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": []
+  },
+  "include": [
+    "client/src/utils/*.js",
+    "admin/src/utils/*.js",
+    "server/services/discovery.js",
+    "server/utils/format.js",
+    "server/utils/slugify.js"
+  ]
+}

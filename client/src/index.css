@@ -9,7 +9,7 @@
     --subtle: 241 245 249; /* slate-100 */
     --line: 226 232 240; /* slate-200 */
     --fg: 30 41 59; /* slate-800 */
-    --muted: 100 116 139; /* slate-500 */
+    --muted: 78 94 115;
     color-scheme: light;
   }
   .dark {
@@ -72,5 +72,14 @@
   }
   .product-img {
     @apply h-full w-full object-contain;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

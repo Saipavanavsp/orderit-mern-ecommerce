@@ -31,6 +31,29 @@
       "name": "Health",
       "item": [
         {
+          "name": "GET /health/ready - Database connection readiness",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "ready"
+              ]
+            },
+            "description": "Database connection readiness"
+          }
+        },
+        {
           "name": "GET /health - Service and database health check",
           "request": {
             "method": "GET",
@@ -1493,6 +1516,30 @@
           }
         },
         {
+          "name": "GET /orders/{id}/events - Stream owned order refresh signals (SSE)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{id}}/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "{{id}}",
+                "events"
+              ]
+            },
+            "description": "Stream owned order refresh signals (SSE) (requires login)"
+          }
+        },
+        {
           "name": "GET /orders/{id} - Order detail with status history",
           "request": {
             "method": "GET",
@@ -1544,6 +1591,30 @@
           }
         },
         {
+          "name": "PUT /orders/{id}/return - Request return within seven days of delivery",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{id}}/return",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "{{id}}",
+                "return"
+              ]
+            },
+            "description": "Request return within seven days of delivery (requires login)"
+          }
+        },
+        {
           "name": "PUT /orders/{id}/cancel - Cancel order (restores stock, refunds if paid)",
           "request": {
             "method": "PUT",
@@ -1576,6 +1647,29 @@
     {
       "name": "Payments",
       "item": [
+        {
+          "name": "POST /payments/webhook - Razorpay test capture using X-Razorpay-Signature over raw JSON",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "webhook"
+              ]
+            },
+            "description": "Razorpay test capture using X-Razorpay-Signature over raw JSON"
+          }
+        },
         {
           "name": "GET /payments/config - Payment mode (razorpay or simulation) and public key id",
           "request": {
@@ -1658,6 +1752,62 @@
     {
       "name": "Admin",
       "item": [
+        {
+          "name": "GET /admin/jobs - Inspect maintenance queue counts and failed jobs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client-App",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "jobs"
+              ]
+            },
+            "description": "Inspect maintenance queue counts and failed jobs (admin - log in with \"Admin login\" first)"
+          }
+        },
+        {
+          "name": "POST /admin/jobs/{jobId}/retry - Retry a failed maintenance job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client-App",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/jobs/{{jobId}}/retry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "jobs",
+                "{{jobId}}",
+                "retry"
+              ]
+            },
+            "description": "Retry a failed maintenance job (admin - log in with \"Admin login\" first)"
+          }
+        },
         {
           "name": "GET /admin/dashboard - Dashboard KPIs, 30-day sales, top products, low stock",
           "request": {
@@ -2026,6 +2176,35 @@
               ]
             },
             "description": "Order detail with payments (admin - log in with \"Admin login\" first)"
+          }
+        },
+        {
+          "name": "PUT /admin/orders/{id}/review - Record final advisory review",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Client-App",
+                "value": "admin"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/orders/{{id}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "orders",
+                "{{id}}",
+                "review"
+              ]
+            },
+            "description": "Record final advisory review (admin - log in with \"Admin login\" first)"
           }
         },
         {

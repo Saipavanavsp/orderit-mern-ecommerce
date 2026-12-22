@@ -1,4 +1,5 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { sinceDays } from './activity.js';
 import { Order } from '../models/Order.js';
 import { User } from '../models/User.js';
 import { Product } from '../models/Product.js';
@@ -8,12 +9,6 @@ import { env } from '../config/env.js';
 const TZ = 'Asia/Kolkata';
 const PAID = { paymentStatus: 'paid' };
 
-function sinceDays(days) {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - (days - 1));
-  return d;
-}
 
 export async function summary() {
   const [revenueAgg, orders, pendingOrders, users, products, lowStock, outOfStock, pendingReviews, todayAgg] =
@@ -76,9 +71,35 @@ export async function salesSeries({ days = 30, groupBy = 'day' } = {}) {
       const r = byKey.get(key);
       series.push({ date: key, revenue: Math.round(r?.revenue || 0), orders: r?.orders || 0, items: r?.items || 0 });
     }
-    cursor.setDate(cursor.getDate() + 1);
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return series;
+}
+
+// Counts order cohorts by creation date. Payment status reflects the latest snapshot.
+export async function outcomes({ days = 30 } = {}) {
+  const [row] = await Order.aggregate([
+    { $match: { createdAt: { $gte: sinceDays(days) } } },
+    { $facet: {
+      totals: [{ $group: {
+        _id: null,
+        demoOrders: { $sum: { $cond: [{ $regexMatch: { input: '$orderNumber', regex: '^OIS' } }, 1, 0] } },
+        orders: { $sum: 1 },
+        gross: { $sum: { $cond: ['$isPaid', '$totalPrice', 0] } },
+        refunds: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'refunded'] }, '$totalPrice', 0] } },
+        pendingRefunds: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'refund_pending'] }, 1, 0] } },
+        couponOrders: { $sum: { $cond: [{ $gt: ['$discount', 0] }, 1, 0] } },
+        discounts: { $sum: '$discount' },
+        reviewed: { $sum: { $cond: [{ $in: ['$risk.decision', ['cleared', 'flagged']] }, 1, 0] } },
+        cleared: { $sum: { $cond: [{ $eq: ['$risk.decision', 'cleared'] }, 1, 0] } },
+      } }],
+      buyers: [{ $match: { paymentStatus: 'paid' } }, { $group: { _id: '$user', orders: { $sum: 1 } } },
+        { $group: { _id: null, total: { $sum: 1 }, repeat: { $sum: { $cond: [{ $gt: ['$orders', 1] }, 1, 0] } } } }],
+    } },
+  ]);
+  const totals = row.totals[0];
+  if (!totals) return null;
+  return { ...totals, net: totals.gross - totals.refunds, buyers: row.buyers[0]?.total || 0, repeat: row.buyers[0]?.repeat || 0 };
 }
 
 export async function topProducts(limit = 5) {

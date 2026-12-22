@@ -1,11 +1,26 @@
-# OrderIt - MERN e-commerce platform with an AI shopping assistant
+# OrderIt 2.0 | Commerce and product discovery
+
+OrderIt connects a React storefront and an operations dashboard to one Express API. The checkout path addresses a common retail problem. Multiple customers can try to buy the last unit while the payment provider delivers duplicate or delayed callbacks.
+
+**Development preview.** [Verification and remaining work](docs/FINAL_IMPLEMENTATION_REPORT.md) | [Design](docs/architecture/SYSTEM_DESIGN.md) | [Local measurements](docs/performance/BENCHMARK_REPORT.md)
+
+The current branch adds timed stock holds, transactional checkout on replica sets, capture and refund event handling, merchant status updates over SSE, budget-filtered concept search and an advisory review queue. The optional Redis, BullMQ, Prometheus and Grafana containers passed local integration checks. See the [operations runbook](docs/OPERATIONS_RUNBOOK.md) for reproducible commands. Use test payments only.
+
+![Order tracking during the Chrome test](docs/screenshots/17-mobile-order.png)
+
+![Admin refund record during the Chrome test](docs/screenshots/18-refund.png)
+
+Both images use isolated browser fixtures. Product images from external hosts were blocked during capture.
+
+**Data safety** - setup and seed scripts clear collections. Use a fresh disposable database for demos. For existing databases follow [the runbook](docs/OPERATIONS_RUNBOOK.md).
+
 
 ![Node](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Express](https://img.shields.io/badge/Express-API-000000?logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-38B2AC?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-109%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-130%20passing-brightgreen)
 ![License](https://img.shields.io/badge/license-All%20rights%20reserved-red)
 
 **Author:** Sai Pavan ([@Saipavanavsp](https://github.com/Saipavanavsp))
@@ -19,7 +34,7 @@ BTech capstone project: a customer storefront, a separate admin dashboard and a 
 - **Security**: JWT access and refresh tokens in HTTP-only cookies with rotation, account lockout, rate limiting, Zod validation and HMAC-verified payments
 - **Commerce flow**: cart, coupons, GST, checkout with Razorpay (test mode), order tracking, reviews and wishlist
 - **Admin**: revenue and order analytics (Recharts), product, inventory, order, user, review, coupon, category and brand management
-- **Quality**: 109 Jest + Supertest tests, OpenAPI/Swagger docs, a Postman collection, ESLint + Prettier and Docker Compose
+- **Quality**: 130 Jest + Supertest tests, OpenAPI/Swagger docs, a Postman collection, ESLint + Prettier and Docker Compose
 - **Real data**: 240 products, 101 brands and 1,379 reviews from public datasets, cleaned by a validation pipeline
 
 ## Outputs
@@ -64,13 +79,13 @@ BTech capstone project: a customer storefront, a separate admin dashboard and a 
 
 ### Test results
 
-`npm test` runs 8 suites (auth, products, cart, orders, admin, AI, data pipeline, API docs) against an in-memory MongoDB:
+`npm test` runs 9 suites (auth, products, cart, orders, admin, AI, data pipeline, cache, API docs) against a temporary MongoDB replica set:
 
 ```text
-Test Suites: 8 passed, 8 total
-Tests:       109 passed, 109 total
+Test Suites: 9 passed, 9 total
+Tests:       130 passed, 130 total
 Snapshots:   0 total
-Time:        6.725 s
+Time:        16.028 s
 Ran all test suites.
 ```
 

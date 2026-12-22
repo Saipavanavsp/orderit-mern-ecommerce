@@ -1,10 +1,12 @@
 # OrderIt API - production image
-FROM node:20-slim AS deps
+FROM node:24-alpine3.23 AS deps
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
-FROM node:20-slim
+FROM alpine:3.23
+RUN apk upgrade --no-cache && apk add --no-cache libstdc++ ca-certificates && addgroup -S node && adduser -S -G node node
+COPY --from=deps /usr/local/bin/node /usr/local/bin/node
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules

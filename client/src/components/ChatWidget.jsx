@@ -13,6 +13,7 @@ const STARTERS = ['Phone under 20000 with good camera', 'Best rated headphones',
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
+  const [matches, setMatches] = useState([]);
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState([
     { role: 'assistant', content: 'Hi! I am the ShopVerse Assistant. I can find products from our catalogue and answer questions about delivery, returns and payments.' },
@@ -31,12 +32,13 @@ export function ChatWidget() {
     const next = [...messages, { role: 'user', content }];
     setMessages(next);
     setInput('');
+    setMatches([]);
     setBusy(true);
     try {
       // Only role/content go to the server; the greeting is UI-only.
       const history = next.slice(1).map(({ role, content: c }) => ({ role, content: c })).slice(-10);
-      const res = await aiApi.chat(history, productSlug);
-      setMessages((m) => [...m, { role: 'assistant', content: res.data.reply, products: res.data.products }]);
+      const answer = await aiApi.stream(history, productSlug, p => setMatches(prev => [...prev, p]));
+      setMessages((m) => [...m, { role: 'assistant', content: answer.reply, products: answer.products }]);
     } catch (err) {
       setMessages((m) => [...m, { role: 'assistant', content: errorMessage(err, 'Sorry, I could not answer that right now.'), error: true }]);
     } finally {
@@ -50,6 +52,7 @@ export function ChatWidget() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="fixed bottom-20 right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-white shadow-pop hover:bg-primary-700 md:bottom-6"
+        aria-label={open ? 'Close shopping assistant' : 'Ask ShopVerse Assistant'}
         aria-expanded={open}
         aria-controls="assistant-panel"
       >
@@ -97,6 +100,8 @@ export function ChatWidget() {
                   )}
                 </div>
               ))}
+              {busy && matches.map(product => <Link className="block text-sm text-primary" key={product.slug}
+                to={'/product/' + product.slug}>{product.name} {formatPrice(product.price)}</Link>)}
               {busy && (
                 <div className="flex items-center gap-2 text-sm text-muted"><Spinner className="h-4 w-4" /> Looking through the catalogue…</div>
               )}

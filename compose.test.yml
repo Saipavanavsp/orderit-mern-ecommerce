@@ -1,0 +1,25 @@
+services:
+  mongo:
+    ports: !reset []
+  api:
+    ports: !override ['127.0.0.1:15501:5001']
+    environment: &sandbox
+      PORT: '5001'
+      ANTHROPIC_API_KEY: ''
+      RAZORPAY_KEY_ID: ''
+      RAZORPAY_KEY_SECRET: ''
+      RAZORPAY_WEBHOOK_SECRET: ''
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      CORS_ORIGINS: http://127.0.0.1:15573,http://127.0.0.1:15574
+  worker:
+    environment: *sandbox
+  client:
+    ports: !override ['127.0.0.1:15573:8080']
+    build:
+      args:
+        VITE_API_URL: http://127.0.0.1:15501/api/v1
+  admin:
+    ports: !override ['127.0.0.1:15574:8080']
+    build:
+      args:
+        VITE_API_URL: http://127.0.0.1:15501/api/v1

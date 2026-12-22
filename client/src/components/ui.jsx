@@ -38,7 +38,7 @@ export function Field({ label, error, hint, id, children }) {
 export function RatingStars({ value = 0, size = 'h-4 w-4', showValue = false, count }) {
   const rounded = Math.round(value * 2) / 2;
   return (
-    <span className="inline-flex items-center gap-1" aria-label={`Rated ${value} out of 5`}>
+    <span role="img" className="inline-flex items-center gap-1" aria-label={`Rated ${value} out of 5`}>
       <span className="inline-flex">
         {[1, 2, 3, 4, 5].map((i) => (
           <span key={i} className="relative">

@@ -1,0 +1,40 @@
+[
+  {
+    "q": "phone photography under 20000",
+    "ids": [
+      0
+    ]
+  },
+  {
+    "q": "phone camera under 20000",
+    "ids": [
+      0
+    ]
+  },
+  {
+    "q": "samsung phone under 20000",
+    "ids": [
+      0,
+      2
+    ]
+  },
+  {
+    "q": "jeans under 3000",
+    "ids": [
+      3
+    ]
+  },
+  {
+    "q": "phone photography",
+    "ids": [
+      0,
+      1
+    ]
+  },
+  {
+    "q": "phone flagship",
+    "ids": [
+      1
+    ]
+  }
+]

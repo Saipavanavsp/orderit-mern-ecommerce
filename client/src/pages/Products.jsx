@@ -1,4 +1,5 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
+import { useDialogFocus } from '../components/useDialogFocus.js';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { catalogApi, aiApi } from '../services/index.js';
@@ -50,6 +51,7 @@ export default function Products({ mode = 'all' }) {
   const { slug } = useParams();
   const [params, setParams] = useSearchParams();
   const [drawer, setDrawer] = useState(false);
+  const dialog = useDialogFocus(drawer, () => setDrawer(false));
   const q = params.get('q') || '';
   const page = Number(params.get('page') || 1);
   const sort = params.get('sort') || 'relevance';
@@ -151,7 +153,7 @@ export default function Products({ mode = 'all' }) {
       </div>
 
       {drawer && sidebar && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Filters">
+        <div className="fixed inset-0 z-50 lg:hidden" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Filters">
           <div className="absolute inset-0 bg-slate-900/50" onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 right-0 flex w-80 max-w-full flex-col bg-surface shadow-pop">
             <div className="flex-1 overflow-y-auto p-4">{sidebar}</div>

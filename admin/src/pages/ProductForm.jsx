@@ -9,7 +9,7 @@ import { Button, ErrorState, Field, PageHeader, Toggle } from '../components/ui.
 import { Icon } from '../components/Icon.jsx';
 
 const EMPTY = {
-  name: '', sku: '', brand: '', category: '', subCategory: '', description: '', price: '', mrp: '', stock: '',
+  name: '', variantGroup: '', sku: '', brand: '', category: '', subCategory: '', description: '', price: '', mrp: '', stock: '',
   images: [], specifications: [], highlights: [], tags: [], isFeatured: false, isActive: true,
 };
 
@@ -48,6 +48,7 @@ export default function ProductForm() {
     setForm({
       ...EMPTY,
       ...p,
+      variantGroup: p.variantGroup || '',
       sku: p.sku || '',
       brand: p.brand?._id || '',
       category: p.category?._id || '',
@@ -91,12 +92,14 @@ export default function ProductForm() {
     setSaving(true);
     const body = {
       name: form.name, brand: form.brand, category: form.category, subCategory: form.subCategory, description: form.description,
-      price: Number(form.price), mrp: Number(form.mrp), stock: Number(form.stock),
+      price: Number(form.price), mrp: Number(form.mrp), ...(isNew ? { stock: Number(form.stock) } :
+        Number(form.stock) !== existing.data.stock ? { stock: Number(form.stock), expectedStock: existing.data.stock } : {}),
       images: form.images.map(({ url, alt }) => ({ url, alt: alt || form.name })),
       specifications: form.specifications.filter((s) => s.label.trim() && s.value.trim()).map(({ label, value }) => ({ label, value })),
       highlights: form.highlights.filter((h) => h.trim()),
       tags: form.tags.filter(Boolean),
       isFeatured: form.isFeatured, isActive: form.isActive,
+      variantGroup: form.variantGroup,
       ...(form.sku ? { sku: form.sku } : {}),
     };
     try {
@@ -202,6 +205,10 @@ export default function ProductForm() {
             <Field label="Selling price (₹)" id="price" error={errors.price}><input id="price" className="input" inputMode="decimal" value={form.price} onChange={set('price')} /></Field>
             <Field label="MRP (₹)" id="mrp" error={errors.mrp} hint={discount ? `${discount}% discount shown to customers` : undefined}><input id="mrp" className="input" inputMode="decimal" value={form.mrp} onChange={set('mrp')} /></Field>
             <Field label="Stock" id="stock" error={errors.stock}><input id="stock" className="input" inputMode="numeric" value={form.stock} onChange={set('stock')} /></Field>
+            <Field label="Variant group (optional)" id="variantGroup" error={errors.variantGroup}>
+              <input id="variantGroup" className="input" maxLength={60} value={form.variantGroup} onChange={set('variantGroup')} />
+              <span className="text-xs text-muted">Use the same group, brand and category for related colours or sizes. Give each option its own name and stock.</span>
+            </Field>
             <Field label="SKU (optional)" id="sku" error={errors.sku}><input id="sku" className="input uppercase" value={form.sku} onChange={set('sku')} /></Field>
           </section>
           <section className="card space-y-4 p-5">

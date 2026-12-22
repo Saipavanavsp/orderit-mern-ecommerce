@@ -1,0 +1,6 @@
+# Optional Redis
+Public storefront home, listing, detail, related items, suggestions, unfiltered brands and categories use cache-aside with generation keys under orderit:v2:catalog. Writes to catalog routes advance the generation after a successful response. TTL defaults to 60 seconds. Concurrent local misses share a promise. Admin inactive views and category-filtered brand requests bypass this cache. No checkout decision reads Redis.
+
+Quota middleware counts hashed IP addresses over a 60-second window and returns Retry-After above REQUESTS_PER_MINUTE. Login, payment and assistant quotas also use Redis. Local request limiters remain active. Stock changes invalidate after commit. Outages fall back to database reads. Missed invalidations can leave stale data until expiry. Use a dedicated Redis database per environment. Unit tests use a stand-in. The Redis 7 integration also verified generation invalidation, real IP quotas and fallback after disconnect.
+
+When Redis is disabled or unavailable, identical overlapping public requests share one in-flight database operation. The public natural language search endpoint shares overlapping requests without persisting the query in Redis. Settled promises are removed. Invalidation clears pending references before new reads.

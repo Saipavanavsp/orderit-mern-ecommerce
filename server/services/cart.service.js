@@ -2,11 +2,11 @@
 import { Cart } from '../models/Cart.js';
 import { Product } from '../models/Product.js';
 import { ApiError } from '../utils/ApiError.js';
-import { computeTotals } from './pricing.service.js';
+import { computeTotals, paise } from './pricing.service.js';
 import { validateCoupon } from './coupon.service.js';
 
 export const MAX_QTY_PER_ITEM = 10;
-const PRODUCT_FIELDS = 'name slug price mrp discountPercent stock images isActive brand';
+const PRODUCT_FIELDS = 'name sku slug price mrp discountPercent stock images isActive brand';
 
 async function getOrCreate(userId) {
   return (await Cart.findOne({ user: userId })) || Cart.create({ user: userId, items: [] });
@@ -25,6 +25,7 @@ export async function buildCartView(cart, userId) {
         product: {
           _id: p._id,
           name: p.name,
+          sku: p.sku,
           slug: p.slug,
           price: p.price,
           mrp: p.mrp,
@@ -35,7 +36,7 @@ export async function buildCartView(cart, userId) {
         },
         quantity: i.quantity,
         price: p.price,
-        lineTotal: p.price * i.quantity,
+        lineTotal: paise(p.price) * i.quantity / 100,
         available,
         maxQuantity: Math.min(MAX_QTY_PER_ITEM, p.stock),
         priceChanged: i.priceAtAdd !== p.price,
@@ -48,7 +49,7 @@ export async function buildCartView(cart, userId) {
   let couponError = '';
   if (cart.couponCode) {
     try {
-      const subtotal = purchasable.reduce((s, i) => s + i.lineTotal, 0);
+      const subtotal = computeTotals(purchasable).subtotal;
       const result = await validateCoupon(cart.couponCode, userId, subtotal);
       discount = result.discount;
       coupon = {

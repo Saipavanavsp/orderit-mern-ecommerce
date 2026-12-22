@@ -103,7 +103,7 @@ async function facetsFor(filter) {
   return { brands, priceRange: price[0] ? { min: price[0].min, max: price[0].max } : { min: 0, max: 0 } };
 }
 
-export async function listProducts(q) {
+export async function listProducts(q, features = false) {
   const filter = await buildFilter(q);
   const skip = (q.page - 1) * q.limit;
   let mode = 'browse';
@@ -126,7 +126,7 @@ export async function listProducts(q) {
 
   const projection = mode === 'text' ? { score: { $meta: 'textScore' } } : {};
   const [items, total] = await Promise.all([
-    Product.find(filter, projection).select(LIST_FIELDS).populate(POPULATE).sort(sort).skip(skip).limit(q.limit).lean(),
+    Product.find(filter, projection).select(features ? LIST_FIELDS + ' description specifications' : LIST_FIELDS).populate(POPULATE).sort(sort).skip(skip).limit(q.limit).lean(),
     Product.countDocuments(filter),
   ]);
   const result = { items: items.map(toPublic), total, mode };
@@ -158,6 +158,11 @@ export async function getProductBySlug(slug) {
     .populate({ path: 'category', select: 'name slug' })
     .lean();
   if (!product) throw ApiError.notFound('Product not found');
+  if (product.variantGroup) {
+    product.variants = await Product.find({
+      variantGroup: product.variantGroup, category: product.category._id, brand: product.brand._id, isActive: true,
+    }).select('name sku slug price stock').sort({ name: 1 }).lean();
+  }
   return toPublic(product);
 }
 
@@ -202,7 +207,7 @@ export async function createProduct(data) {
   return getProductById(product._id, { includeInactive: true });
 }
 
-export async function updateProduct(id, data) {
+export async function updateProduct(id, { expectedStock, ...data }, by) {
   const product = await Product.findById(id);
   if (!product) throw ApiError.notFound('Product not found');
   await assertRefs(data);
@@ -212,13 +217,28 @@ export async function updateProduct(id, data) {
   if (data.mrp !== undefined && data.price === undefined && data.mrp < product.price) {
     throw ApiError.badRequest('MRP cannot be lower than price');
   }
+  if (data.stock !== undefined) {
+    const before = expectedStock ?? product.stock;
+    if (before !== product.stock) throw new ApiError(409, 'Stock changed. Reload before editing.');
+    product.$where = { stock: before };
+    if (before !== data.stock) {
+      const log = await Product.findById(id).select('+adjustments');
+      product.adjustments = [...(log?.adjustments || []), { by, before, after: data.stock, at: new Date() }].slice(-100);
+    }
+  }
   Object.assign(product, data);
-  await product.save();
+  try {
+    await product.save();
+  } catch (err) {
+    if (err.name === 'DocumentNotFoundError') throw new ApiError(409, 'Stock changed. Reload before editing.');
+    throw err;
+  }
   return getProductById(product._id, { includeInactive: true });
 }
 
 export async function deleteProduct(id) {
-  const product = await Product.findByIdAndDelete(id);
+  const product = await Product.findOneAndDelete({ _id: id, reservedCount: { $not: { $gt: 0 } } });
+  if (!product && await Product.exists({ _id: id })) throw new ApiError(409, 'Pending orders hold this product');
   if (!product) throw ApiError.notFound('Product not found');
   // Orders keep their own item snapshots, so only live references are cleaned up.
   await Promise.all([
@@ -234,9 +254,16 @@ export async function bulkUpdateStatus(ids, isActive) {
   return { matched: result.matchedCount, modified: result.modifiedCount };
 }
 
-export async function updateStock(id, stock) {
-  const product = await Product.findByIdAndUpdate(id, { stock }, { new: true, runValidators: true });
-  if (!product) throw ApiError.notFound('Product not found');
+export async function updateStock(id, stock, expected, by) {
+  const current = await Product.findById(id).select('stock').lean();
+  if (!current) throw ApiError.notFound('Product not found');
+  const before = expected ?? current.stock;
+  const product = await Product.findOneAndUpdate(
+    { _id: id, stock: before },
+    { $set: { stock }, $push: { adjustments: { $each: [{ by, before, after: stock, at: new Date() }], $slice: -100 } } },
+    { returnDocument: 'after', runValidators: true },
+  );
+  if (!product) throw new ApiError(409, 'Stock changed. Refresh inventory before saving.');
   return toPublic(product);
 }
 
@@ -273,8 +300,8 @@ export async function adminListProducts(q) {
 }
 
 export async function lowStockProducts(threshold = env.lowStockThreshold) {
-  const items = await Product.find({ stock: { $lte: threshold } })
-    .select('name slug sku stock price images isActive brand category')
+  const items = await Product.find({ $or: [{ stock: { $lte: threshold } }, { inventoryAlert: /^Expected / }] })
+    .select('name slug sku stock reservedCount price images isActive brand category +inventoryAlert')
     .populate(POPULATE)
     .sort({ stock: 1, name: 1 })
     .lean();

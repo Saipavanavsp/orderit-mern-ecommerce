@@ -1,0 +1,29 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    depends_on: [api]
+    ports: ['127.0.0.1:19090:9090']
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics-data:/prometheus
+    secrets: [metrics_token]
+  grafana:
+    image: grafana/grafana:12.1.0
+    depends_on: [prometheus]
+    ports: ['127.0.0.1:13000:3000']
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Set GRAFANA_PASSWORD}
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/datasource.yml:/etc/grafana/provisioning/datasources/orderit.yml:ro
+      - ./monitoring/provider.yml:/etc/grafana/provisioning/dashboards/orderit.yml:ro
+      - ./monitoring/commerce.json:/var/lib/orderit/commerce.json:ro
+secrets:
+  metrics_token:
+    environment: METRICS_TOKEN
+volumes:
+  metrics-data:
+  grafana-data:

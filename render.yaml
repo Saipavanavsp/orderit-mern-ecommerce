@@ -6,10 +6,9 @@ services:
     runtime: node
     plan: free
     rootDir: server
-    # --include=dev: NODE_ENV=production is set at build time, and "npm start" needs cross-env (a devDependency)
-    buildCommand: npm ci --include=dev
-    startCommand: npm start
-    healthCheckPath: /api/v1/health
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/v1/health/ready
     envVars:
       - key: NODE_ENV
         value: production
@@ -18,7 +17,7 @@ services:
       - key: COOKIE_SAMESITE
         value: none
       - key: IMAGE_SOURCE
-        value: dataset
+        value: licensed
       - key: LOG_FORMAT
         value: combined
       - key: MONGO_URI

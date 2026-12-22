@@ -1,0 +1,5 @@
+services:
+  api:
+    image: ${REHEARSAL_IMAGE:?Select the local API image}
+  worker:
+    image: ${REHEARSAL_IMAGE:?Select the local worker image}

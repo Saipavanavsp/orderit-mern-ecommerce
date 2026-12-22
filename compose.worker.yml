@@ -1,0 +1,38 @@
+services:
+  mongo:
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
+    ports: !override
+      - '127.0.0.1:27017:27017'
+    volumes:
+      - replica-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'try { if(rs.status().myState !== 1) quit(1) } catch(e) { rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]}) ; quit(1) }']
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+  api:
+    environment: &commerce
+      MONGO_URI: mongodb://mongo:27017/orderit?replicaSet=rs0
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+  worker:
+    build: ./server
+    command: ['node', 'worker.js']
+    restart: unless-stopped
+    healthcheck:
+      disable: true
+    environment:
+      <<: *commerce
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_started
+volumes:
+  replica-data:
+  redis-data:

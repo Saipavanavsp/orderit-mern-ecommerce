@@ -1,6 +1,7 @@
 // OrderIt - (c) 2026 Sai Pavan (https://github.com/Saipavanavsp). All rights reserved.
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { remember } from '../utils/recent.js';
+import { useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { catalogApi } from '../services/index.js';
 import { useAsync, useDocumentTitle } from '../hooks/index.js';
 import { useShopActions } from '../hooks/useShopActions.js';
@@ -33,11 +34,14 @@ function DetailSkeleton() {
 
 export default function ProductDetail() {
   const { slug } = useParams();
-  const { data: product, loading, error, reload } = useAsync(() => catalogApi.product(slug).then((r) => r.data.product), [slug]);
+  const [params] = useSearchParams();
+  const via = params.get('via') === 'recommendation' ? 'recommendation' : undefined;
+  const { data: product, loading, error, reload } = useAsync(() => catalogApi.product(slug, via).then((r) => r.data.product), [slug, via]);
   const { data: related } = useAsync(() => catalogApi.related(slug).then((r) => r.data.products), [slug]);
   const { add, toggleWish, isWished } = useShopActions();
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
+  useEffect(() => { remember(product?.slug); }, [product?.slug]);
   useDocumentTitle(product?.name);
 
   if (loading) return <DetailSkeleton />;
@@ -67,6 +71,13 @@ export default function ProductDetail() {
         </div>
         <div>
           <Link to={`/products?brand=${product.brand?.slug}`} className="text-sm font-medium uppercase tracking-wide text-secondary hover:underline">{product.brand?.name}</Link>
+          {product.variants?.length > 1 && <nav aria-label="Product options" className="my-3 flex flex-wrap gap-2">
+            {product.variants.map(v => <Link key={v._id} to={'/product/' + v.slug}
+              aria-current={v.slug === product.slug ? 'page' : undefined}
+              className={'chip ' + (v.slug === product.slug ? 'bg-primary text-white' : 'hover:bg-subtle')}>
+              {v.name}{v.stock ? '' : ' (sold out)'}
+            </Link>)}
+          </nav>}
           <h1 className="mt-1 text-2xl font-semibold leading-snug text-fg">{product.name}</h1>
           <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm hover:underline">
             <RatingStars value={product.rating} showValue count={product.numReviews} />

@@ -6,6 +6,22 @@ import { ChartCard, CountBarChart, RankedBarChart, RevenueChart } from '../chart
 import { ErrorState, PageHeader, StatCard, StatusBadge, Thumb } from '../components/ui.jsx';
 import { ORDER_STATUS_STYLES, capitalize, formatDate, formatPrice } from '../utils/format.js';
 
+function Jobs() {
+  const { data, loading, error, reload } = useAsync(() => dashboardApi.jobs().then(r => r.data), []);
+  if (loading || data?.enabled === false) return null;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
+  return <section className="card mt-5 p-4">
+    <div className="flex items-center justify-between"><h2 className="font-semibold">Maintenance jobs</h2>
+      <button className="btn-outline" onClick={reload}>Refresh</button></div>
+    {data.offline && <p role="status">Redis unavailable. Showing database delivery failures only.</p>}
+    <p className="mt-2 text-sm">{Object.entries(data.counts).map(([key,value]) => value + ' ' + key).join(' / ')}</p>
+    {data.failures.map(job => <div key={job.id} className="mt-2 flex justify-between">
+      <span>{job.name} ({job.attempts} attempts)</span>
+      <button className="btn-outline" onClick={() => dashboardApi.retry(job.id).then(reload, reload)}>Retry</button>
+    </div>)}
+  </section>;
+}
+
 export default function Dashboard() {
   useDocumentTitle('Dashboard');
   const { data, loading, error, reload } = useAsync(() => dashboardApi.dashboard().then((r) => r.data), []);
@@ -33,6 +49,7 @@ export default function Dashboard() {
         <StatCard icon="layers" tone={stats.lowStock + stats.outOfStock > 0 ? 'warning' : 'secondary'} label="Active products" value={stats.products} sub={`${stats.lowStock} low stock · ${stats.outOfStock} out of stock`} />
       </div>
 
+      <Jobs />
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
           <ChartCard

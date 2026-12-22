@@ -5,7 +5,7 @@ import dotenv from 'dotenv';
 import { z } from 'zod';
 
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-dotenv.config({ path: path.join(serverRoot, '.env'), quiet: true });
+if (process.env.NODE_ENV !== 'test') dotenv.config({ path: path.join(serverRoot, '.env'), quiet: true });
 
 const bool = (fallback) =>
   z
@@ -59,15 +59,28 @@ const schema = z.object({
   MAIL_FROM: str('OrderIt <no-reply@orderit.local>'),
   RAZORPAY_KEY_ID: str(''),
   RAZORPAY_KEY_SECRET: str(''),
-  PAYMENT_SIMULATION_SECRET: str('orderit-simulation-secret'),
+  PAYMENT_SIMULATION_SECRET: str(''),
   ANTHROPIC_API_KEY: str(''),
   ANTHROPIC_MODEL: str('claude-opus-5-5'),
   IMAGE_SOURCE: z.enum(['dataset', 'licensed']).default('dataset'),
   LOG_FORMAT: str('dev'),
+}).superRefine((settings, context) => {
+  if (settings.NODE_ENV === 'test') return;
+  const { RAZORPAY_KEY_ID: id, RAZORPAY_KEY_SECRET: secret } = settings;
+  if ((id || secret) && (!id.startsWith('rzp_test_') || !secret.trim())) {
+    context.addIssue({ code: 'custom', path: ['RAZORPAY_KEY_ID'],
+      message: 'Use a complete test credential pair or leave both fields empty for simulation' });
+  }
+  if (settings.NODE_ENV === 'production' && settings.JWT_ACCESS_SECRET === settings.JWT_REFRESH_SECRET) {
+    context.addIssue({ code: 'custom', path: ['JWT_REFRESH_SECRET'], message: 'Use distinct JWT signing secrets' });
+  }
 });
 
 // Tests run without a .env file, so provide safe throwaway secrets there.
 if (process.env.NODE_ENV === 'test') {
+  for (const name of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'SMTP_HOST', 'ANTHROPIC_API_KEY', 'CLOUDINARY_CLOUD_NAME']) {
+    delete process.env[name];
+  }
   process.env.JWT_ACCESS_SECRET ||= 'test-access-secret-that-is-long-enough-123456';
   process.env.JWT_REFRESH_SECRET ||= 'test-refresh-secret-that-is-long-enough-123456';
 }
@@ -128,8 +141,8 @@ export const env = {
   razorpay: {
     keyId: e.RAZORPAY_KEY_ID,
     keySecret: e.RAZORPAY_KEY_SECRET,
-    enabled: Boolean(e.RAZORPAY_KEY_ID && e.RAZORPAY_KEY_SECRET),
-    simulationSecret: e.PAYMENT_SIMULATION_SECRET,
+    enabled: Boolean(e.RAZORPAY_KEY_ID?.startsWith('rzp_test_') && e.RAZORPAY_KEY_SECRET),
+    simulationSecret: e.PAYMENT_SIMULATION_SECRET.length >= 32 ? e.PAYMENT_SIMULATION_SECRET : e.JWT_ACCESS_SECRET + ':orderit-simulation-v2',
   },
   anthropic: { apiKey: e.ANTHROPIC_API_KEY, model: e.ANTHROPIC_MODEL, enabled: Boolean(e.ANTHROPIC_API_KEY) },
   imageSource: e.IMAGE_SOURCE,

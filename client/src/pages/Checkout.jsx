@@ -42,6 +42,7 @@ export default function Checkout() {
   const [saveAddress, setSaveAddress] = useState(true);
   const [errors, setErrors] = useState({});
   const [method, setMethod] = useState('razorpay');
+  const [checkoutKey] = useState(() => crypto.randomUUID?.());
   const [placing, setPlacing] = useState(false);
   const { pay, paymentModal } = usePayment();
 
@@ -67,7 +68,7 @@ export default function Checkout() {
     setPlacing(true);
     let order;
     try {
-      order = (await orderApi.create(body)).data.order;
+      order = (await orderApi.create({ ...body, checkoutKey })).data.order;
     } catch (err) {
       setErrors(fieldErrors(err));
       toast.error(errorMessage(err));
